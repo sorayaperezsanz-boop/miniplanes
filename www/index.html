@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KidsRadar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cálida, práctica, para padres con prisa y un niño tirando de la manga; en su idioma.
+   IDEA: el mapa de "estás aquí" de un parque, con anillos de distancia a pie.
+   PICTURE: radar de la zona con chinchetas (azul = bajo techo, coral = aire libre) que se puede tocar.
+   COLOUR and TYPE: amarillo sol de cabecera, tinta violeta noche, coral y azul lluvia; Baloo 2 + Nunito.
+   LAYOUT: móvil primero (cabecera, mapa, filtros, lista); en ancho, mapa fijo a la izquierda y lista a la derecha. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14132a);--ink:light-dark(#1d1b3a,#f3f1ff);--soft:light-dark(#5d5a7c,#b9b5d9);
+--sun:light-dark(#ffd23f,#2a2550);--sunink:light-dark(#1d1b3a,#ffd23f);
+--card:light-dark(#f6f5fb,#1e1c3a);--line:light-dark(#e4e2f0,#34315a);
+--out:#ff5a3c;--in:#2f7de1;--ok:light-dark(#1f8a5b,#5fd39c);
+--solid:light-dark(#1d1b3a,#ffd23f);--solidink:light-dark(#ffffff,#1d1b3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--in);outline-offset:2px}
+header{background:var(--sun);color:var(--sunink);padding:18px max(4vw,16px) 16px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1180px;margin:auto}
+.brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.brand h1{font-size:32px;font-weight:800}
+.brand svg{width:40px;height:40px;flex:none}
+.loc{max-width:1180px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{min-height:44px;border-radius:999px;border:2px solid currentColor;background:transparent;padding:0 16px;font-weight:800;display:inline-flex;align-items:center;gap:8px}
+.pill.solid{background:var(--solid);color:var(--solidink);border-color:var(--solid)}
+select.pill{appearance:none;padding:0 34px 0 14px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;font-size:16px}
+select.pill option{color:#1d1b3a;background:#fff}
+form.search{display:flex;flex:1 1 220px;gap:6px}
+form.search input{flex:1;min-height:44px;border-radius:999px;border:2px solid currentColor;background:light-dark(#fff8d6,#1d1a3c);padding:0 16px;font-size:16px}
+.where{max-width:1180px;margin:14px auto 0;font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.where small{font-weight:600;opacity:.8}
+main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;gap:22px}
+@media(min-width:880px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}.mapcol{position:sticky;top:12px}}
+.fig{position:relative;aspect-ratio:1/1;max-height:560px;width:100%;border-radius:28px;background:light-dark(#eef6ff,#191838);overflow:hidden;border:2px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px;vertical-align:-1px}
+.rain{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:12px 14px;margin-top:14px}
+.rain b{display:block}.rain span{color:var(--soft);font-size:14px}
+.sw{margin-inline-start:auto;flex:none;width:60px;height:36px;border-radius:999px;border:0;background:var(--line);position:relative}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0004}
+.sw[aria-checked=true]{background:var(--in)}.sw[aria-checked=true]::after{transform:translateX(24px)}
+ .tabs{display:flex;gap:4px;background:var(--card);border-radius:999px;padding:4px;margin-bottom:12px}
+.tab{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;font-weight:800;font-size:16px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.date{width:48px;height:52px;border-radius:14px;background:var(--ink);color:var(--bg);display:grid;place-content:center;text-align:center;line-height:1.05;font-weight:800}
+.date b{font-size:21px;display:block}.date small{font-size:11px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;border-radius:999px;border:2px solid var(--line);background:transparent;padding:0 14px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.chip svg{width:20px;height:20px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;color:var(--soft);font-size:14px}
+.row .chip{min-height:36px;font-size:14px}
+.count{font-family:"Baloo 2";font-size:24px;margin:16px 0 6px}
+.list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.item{background:var(--card);border-radius:20px;border:2px solid transparent}
+.item.sel{border-color:var(--ink)}
+.item>button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;border-radius:20px}
+.item>button:focus-visible{outline:3px solid var(--in)}
+.ic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.ic svg{width:28px;height:28px}
+.item h3{font-size:19px;font-weight:600}
+.evline{display:block;width:100%;color:var(--ink);font-weight:800}
+.evline::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#0e8f9a;margin-inline-end:6px;vertical-align:1px}
+.meta{font-size:14px;color:var(--soft);display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:2px}
+.tag{font-weight:800;white-space:nowrap}
+.dist{text-align:end;font-weight:800;white-space:nowrap}
+.dist small{display:block;font-weight:600;color:var(--soft);font-size:13px}
+.more{padding:0 14px 14px 74px;font-size:15px}
+.more p{margin:0 0 10px}
+.more .acts{display:flex;gap:8px;flex-wrap:wrap}
+.more a.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.agenda{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:10px;font-weight:800;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.more a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;text-decoration:none}
+.empty{background:var(--card);border-radius:20px;padding:22px;text-align:center;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:16px;font-weight:700;max-width:min(92vw,520px);box-shadow:0 8px 24px #0005;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+.me{animation:pulse 2s infinite ease-out;transform-origin:center;transform-box:fill-box}
+@keyframes pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(3)}}
+@media(prefers-reduced-motion:reduce){.me{animation:none;opacity:0}.sw::after{transition:none}}
+@media(max-width:600px){.brand h1{font-size:28px}.more{padding-left:14px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-parque" viewBox="0 0 24 24"><path d="M3 21 8 4h8l5 17M6 13h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10 4v9M14 4v9" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="13" width="6" height="2.2" rx="1" fill="currentColor"/></symbol>
+ <symbol id="i-cubierto" viewBox="0 0 24 24"><path d="M2 10 12 3l10 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 9v12M19 9v12" stroke="currentColor" stroke-width="2"/><path d="M9 21v-6a3 3 0 0 1 6 0v6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="i-museo" viewBox="0 0 24 24"><path d="M3 9 12 4l9 5H3Z" fill="currentColor"/><path d="M5 10v8M9.6 10v8M14.4 10v8M19 10v8M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+ <symbol id="i-naturaleza" viewBox="0 0 24 24"><path d="M12 2c4 3 6 7 6 10a6 6 0 0 1-12 0c0-3 2-7 6-10Z" fill="currentColor"/><path d="M12 9v13" stroke="#0004" stroke-width="2"/></symbol>
+ <symbol id="i-atraccion" viewBox="0 0 24 24"><circle cx="12" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v14M5 10h14M7 5l10 10M17 5 7 15" stroke="currentColor" stroke-width="1.3"/><path d="M8 22l4-5 4 5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="i-biblioteca" viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v14" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="i-evento" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="3" fill="currentColor"/><circle cx="17.5" cy="16" r="3" fill="currentColor"/></symbol>
+ <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+
+<header>
+ <div class="top">
+  <div class="brand">
+   <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#ff5a3c"/><circle cx="20" cy="20" r="12" fill="none" stroke="#fff" stroke-width="2.5" opacity=".55"/><circle cx="20" cy="20" r="6" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M20 20 31 11" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="25" r="3.2" fill="#2f7de1" stroke="#fff" stroke-width="1.5"/></svg>
+   <h1>KidsRadar</h1>
+  </div>
+  <select class="pill" id="lang" aria-label="Idioma / Language">
+   <option value="es">Español</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="eu">Euskara</option><option value="ca">Català</option><option value="gl">Galego</option>
+  </select>
+  <button class="pill solid" id="gps" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#i-gps"/></svg><span data-t="gps"></span></button>
+ </div>
+ <div class="loc">
+  <form class="search" id="search"><input id="q" type="search" autocomplete="off"><button class="pill" type="submit" data-t="go"></button></form>
+ </div>
+ <div class="where" id="where"></div>
+</header>
+
+<main>
+ <section class="mapcol" id="mapsec">
+  <div class="fig" id="fig"><svg id="map" role="img"></svg></div>
+  <div class="legend"><span><i style="background:var(--in)"></i><span data-t="indoor"></span></span><span><i style="background:var(--out)"></i><span data-t="outdoor"></span></span><span data-t="tapMap"></span></div>
+  <div class="rain">
+   <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" style="flex:none;color:var(--in)"><path d="M7 15a5 5 0 1 1 1-9.9A6 6 0 0 1 19 8a4 4 0 0 1 0 7Z" fill="currentColor"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+   <div><b data-t="rainQ"></b><span id="rainTxt"></span></div>
+   <button class="sw" id="rain" role="switch" aria-checked="false"></button>
+  </div>
+ </section>
+
+ <section id="plansec">
+  <div class="tabs" id="tabs" role="tablist"><button class="tab" role="tab" data-tab="places"></button><button class="tab" role="tab" data-tab="agenda"></button></div>
+  <div class="chips" id="cats"></div>
+  <div class="chips" id="days" hidden></div>
+  <div class="row"><span data-t="distance"></span>
+   <button class="chip" data-r="1000" aria-pressed="false">1 km</button>
+   <button class="chip" data-r="3000" aria-pressed="true">3 km</button>
+   <button class="chip" data-r="10000" aria-pressed="false">10 km</button>
+  </div>
+  <a class="agenda" id="agenda" target="_blank" rel="noopener" hidden></a>
+  <h2 class="count" id="count"></h2>
+  <ul class="list" id="list"></ul>
+  <p class="note" id="note"></p>
+ </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- Textos de la interfaz (añadir un idioma = añadir un bloque) ---------- */
+const T={
+ es:{gps:'Usar mi ubicación',go:'Ir',ph:'Busca una ciudad: Donostia…',indoor:'Bajo techo',outdoor:'Aire libre',tapMap:'Toca el mapa para moverte',rainQ:'¿Llueve?',rainSub:'Muestra solo planes cubiertos o bajo techo',rainNow:'Está lloviendo ahora: te mostramos solo lo cubierto',distance:'Distancia:',
+  count:(n,i)=>`${n} ${n===1?'plan':'planes'} cerca · ${i} bajo techo`,none:'Nada por aquí con estos filtros',emptyRain:'Con lluvia no hay planes cubiertos en este radio. Prueba a ampliar la distancia a 10 km.',emptyGen:'Amplía la distancia o elige otra categoría.',
+  free:'Gratis',paid:'De pago',route:'Cómo llegar',near:p=>`Cerca de ${p}`,nearMe:'Cerca de tu ubicación',nearPoint:'Cerca del punto marcado',live:'datos en directo de OpenStreetMap',demo:'datos de muestra',
+  noteLive:'Datos de OpenStreetMap (colaborativos): un parque figura como cubierto si sus voluntarios lo han marcado así.',noteDemo:'Datos de muestra preparados a mano para Donostia y Burgos. Con GPS y conexión, la app consulta OpenStreetMap en directo en cualquier ciudad.',
+  loading:'Buscando planes en la zona…',busy:'Los servidores de mapas van lentos ahora mismo. Prueba de nuevo en un minuto.',locating:'Buscando dónde estás…',ready:'Listo: planes alrededor de ti',noGeo:'Este dispositivo no ofrece ubicación. Elige una ciudad.',blocked:'No tenemos permiso para usar tu ubicación. Actívalo en los ajustes del móvil o busca una ciudad.',offline:'Sin conexión a OpenStreetMap: mostramos los datos de muestra',notFound:q=>`En esta vista previa solo hay datos de muestra de Donostia y Burgos; «${q}» funcionará con la app conectada.`,
+  here:'Aquí mismo',walk:n=>`${n} min a pie`,far:'En coche o bus',all:'Todas las edades',range:(a,b)=>`${a}–${b} años`,min:a=>`${a}+ años`,from:a=>`Desde ${a} años`,pg:'Parque infantil',pgc:'Parque infantil cubierto',map:'Planes alrededor de tu posición',rainLbl:'Modo lluvia',
+  tabPlaces:'Sitios',tabAgenda:'Agenda',dToday:'Hoy',dTom:'Mañana',dWeek:'Fin de semana',dNext:'Próximos 10 días',evCount:n=>`${n} ${n===1?'evento':'eventos'}`,noEv:'No hay eventos en estas fechas cerca de ti. Prueba otro día o amplía la distancia.',noEvCity:'Todavía no hay eventos cargados para esta ciudad en la demo. Mira su agenda oficial.',more:'Más información',allDay:'Todo el día',until:d=>`Hasta el ${d}`,inLang:{es:'En castellano',eu:'En euskera'},kinds:{teatro:'Teatro',navidad:'Navidad',expo:'Exposición',mercado:'Mercado',atraccion:'Atracción'},evNote:'Eventos reales de la agenda oficial de San Sebastián Turismo y Donostia Kultura, del 29 de noviembre al 8 de diciembre de 2026. Comprueba horarios antes de ir.',evLive:'La agenda en directo de cualquier ciudad llegará con el servidor de KidsRadar.',demoDay:'Mostrando la agenda como si hoy fuera el 29 de noviembre de 2026.',
+  prog:'Ver programación',agenda:p=>`Agenda infantil de ${p}`,dk_casa:'Casa de cultura: teatro infantil, cuentacuentos, talleres y conciertos para familias. Mira las fechas en su agenda.',dk_teatro:'Teatro con funciones familiares de títeres, música y danza en temporada. Consulta la programación.',dk_auditorio:'Auditorio con conciertos y espectáculos; algunos pensados para público familiar.',
+  cats:{todo:'Todo',parque:'Parques infantiles',cubierto:'Parques cubiertos',museo:'Museos y ciencia',naturaleza:'Naturaleza y playa',atraccion:'Atracciones',biblioteca:'Bibliotecas',evento:'Con evento',cultura:'Teatro y cultura'}},
+ en:{gps:'Use my location',go:'Go',ph:'Search a city: San Sebastián…',indoor:'Indoor',outdoor:'Outdoors',tapMap:'Tap the map to move',rainQ:'Raining?',rainSub:'Show only covered or indoor places',rainNow:"It's raining now: showing covered places only",distance:'Distance:',
+  count:(n,i)=>`${n} ${n===1?'place':'places'} nearby · ${i} indoor`,none:'Nothing here with these filters',emptyRain:'No covered places within this radius. Try widening it to 10 km.',emptyGen:'Widen the distance or pick another category.',
+  free:'Free',paid:'Paid',route:'Directions',near:p=>`Near ${p}`,nearMe:'Near your location',nearPoint:'Near the marked point',live:'live data from OpenStreetMap',demo:'sample data',
+  noteLive:'OpenStreetMap data (community-made): a playground shows as covered only if volunteers have tagged it that way.',noteDemo:'Hand-picked sample data for San Sebastián and Burgos. With GPS and a connection, the app queries OpenStreetMap live in any city.',
+  loading:'Finding places nearby…',busy:'Map servers are slow right now. Try again in a minute.',locating:'Finding where you are…',ready:'Done: places around you',noGeo:'This device has no location. Pick a city.',blocked:"Location isn't allowed here (it's blocked in this preview). Try San Sebastián or Burgos, or tap the map to move.",offline:"Can't reach OpenStreetMap: showing sample data",notFound:q=>`This preview only has sample data for San Sebastián and Burgos; “${q}” will work in the connected app.`,
+  here:'Right here',walk:n=>`${n} min walk`,far:'By car or bus',all:'All ages',range:(a,b)=>`Ages ${a}–${b}`,min:a=>`Ages ${a}+`,from:a=>`From age ${a}`,pg:'Playground',pgc:'Covered playground',map:'Places around your position',rainLbl:'Rain mode',
+  tabPlaces:'Places',tabAgenda:'What’s on',dToday:'Today',dTom:'Tomorrow',dWeek:'Weekend',dNext:'Next 10 days',evCount:n=>`${n} ${n===1?'event':'events'}`,noEv:'No events on these dates near you. Try another day or widen the distance.',noEvCity:'No events loaded for this city in the demo yet. Check its official agenda.',more:'More info',allDay:'All day',until:d=>`Until ${d}`,inLang:{es:'In Spanish',eu:'In Basque'},kinds:{teatro:'Theatre',navidad:'Christmas',expo:'Exhibition',mercado:'Market',atraccion:'Attraction'},evNote:'Real events from the official San Sebastián Tourism and Donostia Kultura agendas, 29 November–8 December 2026. Check times before you go.',evLive:'Live agendas for any city will come with the KidsRadar server.',demoDay:'Showing the agenda as if today were 29 November 2026.',
+  prog:'See what’s on',agenda:p=>`Kids’ events in ${p}`,dk_casa:'Culture house: children’s theatre, storytelling, workshops and family concerts. Check dates in its agenda.',dk_teatro:'Theatre with family shows (puppets, music, dance) during the season. Check the programme.',dk_auditorio:'Concert hall with concerts and shows, some aimed at families.',
+  cats:{todo:'All',parque:'Playgrounds',cubierto:'Covered playgrounds',museo:'Museums & science',naturaleza:'Nature & beach',atraccion:'Attractions',biblioteca:'Libraries',evento:'With events',cultura:'Theatre & culture'}},
+ fr:{gps:'Utiliser ma position',go:'OK',ph:'Cherchez une ville : Saint-Sébastien…',indoor:'À l’abri',outdoor:'En plein air',tapMap:'Touchez la carte pour vous déplacer',rainQ:'Il pleut ?',rainSub:'Afficher seulement les activités à l’abri',rainNow:'Il pleut : seules les activités à l’abri s’affichent',distance:'Distance :',
+  count:(n,i)=>`${n} ${n===1?'activité':'activités'} à proximité · ${i} à l’abri`,none:'Rien ici avec ces filtres',emptyRain:'Aucune activité à l’abri dans ce rayon. Essayez 10 km.',emptyGen:'Élargissez la distance ou choisissez une autre catégorie.',
+  free:'Gratuit',paid:'Payant',route:'Itinéraire',near:p=>`Près de ${p}`,nearMe:'Près de votre position',nearPoint:'Près du point choisi',live:'données en direct d’OpenStreetMap',demo:'données d’exemple',
+  noteLive:'Données OpenStreetMap (collaboratives) : une aire de jeux apparaît couverte seulement si des bénévoles l’ont indiqué.',noteDemo:'Données d’exemple choisies à la main pour Saint-Sébastien et Burgos. Avec le GPS et une connexion, l’app interroge OpenStreetMap en direct dans toute ville.',
+  loading:'Recherche d’activités à proximité…',busy:'Les serveurs de cartes sont lents en ce moment. Réessayez dans une minute.',locating:'Recherche de votre position…',ready:'C’est prêt : activités autour de vous',noGeo:'Cet appareil ne fournit pas de position. Choisissez une ville.',blocked:'La localisation n’est pas autorisée. Activez-la dans les réglages du téléphone ou cherchez une ville.',offline:'OpenStreetMap injoignable : données d’exemple affichées',notFound:q=>`Cet aperçu ne contient que Saint-Sébastien et Burgos ; « ${q} » fonctionnera dans l’app connectée.`,
+  here:'Tout près',walk:n=>`${n} min à pied`,far:'En voiture ou bus',all:'Tous âges',range:(a,b)=>`${a}–${b} ans`,min:a=>`${a} ans et +`,from:a=>`Dès ${a} ans`,pg:'Aire de jeux',pgc:'Aire de jeux couverte',map:'Activités autour de votre position',rainLbl:'Mode pluie',
+  tabPlaces:'Lieux',tabAgenda:'Agenda',dToday:'Aujourd’hui',dTom:'Demain',dWeek:'Week-end',dNext:'10 prochains jours',evCount:n=>`${n} ${n===1?'événement':'événements'}`,noEv:'Aucun événement à ces dates près de vous. Essayez un autre jour ou élargissez la distance.',noEvCity:'Pas encore d’événements pour cette ville dans la démo. Consultez son agenda officiel.',more:'Plus d’infos',allDay:'Toute la journée',until:d=>`Jusqu’au ${d}`,inLang:{es:'En espagnol',eu:'En basque'},kinds:{teatro:'Théâtre',navidad:'Noël',expo:'Exposition',mercado:'Marché',atraccion:'Attraction'},evNote:'Événements réels tirés des agendas officiels de Saint-Sébastien (Tourisme et Donostia Kultura), du 29 novembre au 8 décembre 2026. Vérifiez les horaires avant d’y aller.',evLive:'L’agenda en direct de toute ville arrivera avec le serveur KidsRadar.',demoDay:'Agenda affiché comme si nous étions le 29 novembre 2026.',
+  prog:'Voir la programmation',agenda:p=>`Agenda enfants à ${p}`,dk_casa:'Maison de la culture : théâtre jeune public, contes, ateliers et concerts en famille. Dates dans son agenda.',dk_teatro:'Théâtre avec des spectacles familiaux (marionnettes, musique, danse) en saison. Voir la programmation.',dk_auditorio:'Auditorium avec concerts et spectacles, dont certains pour les familles.',
+  cats:{todo:'Tout',parque:'Aires de jeux',cubierto:'Aires de jeux couvertes',museo:'Musées et sciences',naturaleza:'Nature et plage',atraccion:'Attractions',biblioteca:'Bibliothèques',evento:'Avec événement',cultura:'Théâtre et culture'}},
+ de:{gps:'Meinen Standort verwenden',go:'Los',ph:'Stadt suchen: San Sebastián…',indoor:'Überdacht',outdoor:'Im Freien',tapMap:'Tippe auf die Karte, um dich zu bewegen',rainQ:'Regnet es?',rainSub:'Nur überdachte Angebote zeigen',rainNow:'Es regnet gerade: nur Überdachtes wird gezeigt',distance:'Entfernung:',
+  count:(n,i)=>`${n} ${n===1?'Angebot':'Angebote'} in der Nähe · ${i} überdacht`,none:'Hier nichts mit diesen Filtern',emptyRain:'Keine überdachten Angebote in diesem Umkreis. Versuche 10 km.',emptyGen:'Vergrößere die Entfernung oder wähle eine andere Kategorie.',
+  free:'Kostenlos',paid:'Kostenpflichtig',route:'Route',near:p=>`In der Nähe von ${p}`,nearMe:'In deiner Nähe',nearPoint:'Am markierten Punkt',live:'Live-Daten von OpenStreetMap',demo:'Beispieldaten',
+  noteLive:'OpenStreetMap-Daten (von Freiwilligen): Ein Spielplatz gilt nur als überdacht, wenn er so eingetragen ist.',noteDemo:'Handverlesene Beispieldaten für San Sebastián und Burgos. Mit GPS und Verbindung fragt die App OpenStreetMap live für jede Stadt ab.',
+  loading:'Angebote in der Nähe werden gesucht…',busy:'Die Kartenserver sind gerade langsam. Versuche es in einer Minute erneut.',locating:'Standort wird gesucht…',ready:'Fertig: Angebote in deiner Nähe',noGeo:'Dieses Gerät liefert keinen Standort. Wähle eine Stadt.',blocked:'Standortzugriff ist aus. Aktiviere ihn in den Handy-Einstellungen oder suche eine Stadt.',offline:'OpenStreetMap nicht erreichbar: Beispieldaten werden gezeigt',notFound:q=>`Diese Vorschau hat nur Beispieldaten für San Sebastián und Burgos; „${q}“ funktioniert in der verbundenen App.`,
+  here:'Gleich hier',walk:n=>`${n} Min. zu Fuß`,far:'Mit Auto oder Bus',all:'Alle Altersgruppen',range:(a,b)=>`${a}–${b} Jahre`,min:a=>`ab ${a} Jahren`,from:a=>`ab ${a} Jahren`,pg:'Spielplatz',pgc:'Überdachter Spielplatz',map:'Angebote rund um deine Position',rainLbl:'Regenmodus',
+  tabPlaces:'Orte',tabAgenda:'Termine',dToday:'Heute',dTom:'Morgen',dWeek:'Wochenende',dNext:'Nächste 10 Tage',evCount:n=>`${n} ${n===1?'Veranstaltung':'Veranstaltungen'}`,noEv:'Keine Veranstaltungen an diesen Tagen in deiner Nähe. Probiere einen anderen Tag oder mehr Entfernung.',noEvCity:'Für diese Stadt sind in der Demo noch keine Termine geladen. Sieh im offiziellen Programm nach.',more:'Mehr Infos',allDay:'Ganztägig',until:d=>`Bis zum ${d}`,inLang:{es:'Auf Spanisch',eu:'Auf Baskisch'},kinds:{teatro:'Theater',navidad:'Weihnachten',expo:'Ausstellung',mercado:'Markt',atraccion:'Attraktion'},evNote:'Echte Termine aus den offiziellen Programmen von San Sebastián (Tourismus und Donostia Kultura), 29. November bis 8. Dezember 2026. Zeiten vor dem Besuch prüfen.',evLive:'Live-Termine für jede Stadt kommen mit dem KidsRadar-Server.',demoDay:'Termine werden angezeigt, als wäre heute der 29. November 2026.',
+  prog:'Programm ansehen',agenda:p=>`Kinderprogramm in ${p}`,dk_casa:'Kulturhaus: Kindertheater, Erzählstunden, Workshops und Familienkonzerte. Termine im Programm.',dk_teatro:'Theater mit Familienvorstellungen (Puppen, Musik, Tanz) in der Saison. Programm ansehen.',dk_auditorio:'Konzerthaus mit Konzerten und Shows, teils für Familien.',
+  cats:{todo:'Alle',parque:'Spielplätze',cubierto:'Überdachte Spielplätze',museo:'Museen & Wissenschaft',naturaleza:'Natur & Strand',atraccion:'Attraktionen',biblioteca:'Bibliotheken',evento:'Mit Veranstaltung',cultura:'Theater & Kultur'}},
+ eu:{gps:'Erabili nire kokapena',go:'Joan',ph:'Bilatu hiri bat: Donostia…',indoor:'Estalpean',outdoor:'Aire zabalean',tapMap:'Ukitu mapa mugitzeko',rainQ:'Euria ari du?',rainSub:'Erakutsi plan estaliak bakarrik',rainNow:'Euria ari du orain: estalitakoak bakarrik erakusten ditugu',distance:'Distantzia:',
+  count:(n,i)=>`${n} plan inguruan · ${i} estalpean`,none:'Ez dago ezer iragazki hauekin',emptyRain:'Euritan ez dago plan estalirik eremu honetan. Zabaldu distantzia 10 km-ra.',emptyGen:'Zabaldu distantzia edo aukeratu beste kategoria bat.',
+  free:'Doan',paid:'Ordainpekoa',route:'Nola iritsi',near:p=>`${p} inguruan`,nearMe:'Zure inguruan',nearPoint:'Markatutako puntuaren inguruan',live:'OpenStreetMap-eko zuzeneko datuak',demo:'adibide-datuak',
+  noteLive:'OpenStreetMap-eko datuak (boluntarioek egindakoak): parke bat estalita agertzen da boluntarioek horrela markatu badute.',noteDemo:'Donostiarako eta Burgoserako eskuz prestatutako adibide-datuak. GPSarekin eta konexioarekin, aplikazioak OpenStreetMap zuzenean kontsultatzen du edozein hiritan.',
+  loading:'Inguruko planak bilatzen…',busy:'Mapa-zerbitzariak motel dabiltza orain. Saiatu berriro minutu batean.',locating:'Non zauden bilatzen…',ready:'Prest: zure inguruko planak',noGeo:'Gailu honek ez du kokapenik ematen. Aukeratu hiri bat.',blocked:'Ez dugu zure kokapena erabiltzeko baimenik. Aktibatu mugikorraren ezarpenetan edo bilatu hiri bat.',offline:'Ezin da OpenStreetMap-era konektatu: adibide-datuak erakusten ditugu',notFound:q=>`Aurrebista honetan Donostiako eta Burgosko adibide-datuak baino ez daude; «${q}» konektatutako aplikazioan ibiliko da.`,
+  here:'Hementxe bertan',walk:n=>`${n} min oinez`,far:'Autoz edo autobusez',all:'Adin guztiak',range:(a,b)=>`${a}–${b} urte`,min:a=>`${a} urtetik gora`,from:a=>`${a} urtetik aurrera`,pg:'Haur parkea',pgc:'Haur parke estalia',map:'Zure inguruko planak',rainLbl:'Euri modua',
+  tabPlaces:'Lekuak',tabAgenda:'Agenda',dToday:'Gaur',dTom:'Bihar',dWeek:'Asteburua',dNext:'Hurrengo 10 egunak',evCount:n=>`${n} ekitaldi`,noEv:'Ez dago ekitaldirik data hauetan zure inguruan. Probatu beste egun bat edo zabaldu distantzia.',noEvCity:'Demoan oraindik ez dago hiri honetako ekitaldirik. Begiratu agenda ofiziala.',more:'Informazio gehiago',allDay:'Egun osoa',until:d=>`${d} arte`,inLang:{es:'Gaztelaniaz',eu:'Euskaraz'},kinds:{teatro:'Antzerkia',navidad:'Gabonak',expo:'Erakusketa',mercado:'Azoka',atraccion:'Atrakzioa'},evNote:'Donostia Turismoaren eta Donostia Kulturaren agenda ofizialetik hartutako benetako ekitaldiak, 2026ko azaroaren 29tik abenduaren 8ra. Egiaztatu ordutegiak joan aurretik.',evLive:'Edozein hiritako zuzeneko agenda KidsRadarren zerbitzariarekin iritsiko da.',demoDay:'Agenda gaur 2026ko azaroaren 29a balitz bezala erakusten da.',
+  prog:'Ikusi programazioa',agenda:p=>`${p}ko haur agenda`,dk_casa:'Kultur etxea: haur antzerkia, ipuin kontaketak, tailerrak eta familientzako kontzertuak. Begiratu datak agendan.',dk_teatro:'Antzokia, denboraldian familientzako emanaldiekin (txotxongiloak, musika, dantza). Begiratu programazioa.',dk_auditorio:'Auditorioa, kontzertu eta ikuskizunekin; horietako batzuk familientzat pentsatuak.',
+  cats:{todo:'Denak',parque:'Haur parkeak',cubierto:'Parke estaliak',museo:'Museoak eta zientzia',naturaleza:'Natura eta hondartza',atraccion:'Atrakzioak',biblioteca:'Liburutegiak',evento:'Ekitaldiarekin',cultura:'Antzerkia eta kultura'}},
+ ca:{gps:'Fes servir la meva ubicació',go:'Vés',ph:'Cerca una ciutat: Donostia…',indoor:'A cobert',outdoor:'A l’aire lliure',tapMap:'Toca el mapa per moure’t',rainQ:'Plou?',rainSub:'Mostra només plans coberts o a cobert',rainNow:'Ara plou: et mostrem només el que és cobert',distance:'Distància:',
+  count:(n,i)=>`${n} ${n===1?'pla':'plans'} a prop · ${i} a cobert`,none:'Res per aquí amb aquests filtres',emptyRain:'Amb pluja no hi ha plans coberts en aquest radi. Prova d’ampliar-lo a 10 km.',emptyGen:'Amplia la distància o tria una altra categoria.',
+  free:'Gratuït',paid:'De pagament',route:'Com arribar-hi',near:p=>`A prop de ${p}`,nearMe:'A prop teu',nearPoint:'A prop del punt marcat',live:'dades en directe d’OpenStreetMap',demo:'dades de mostra',
+  noteLive:'Dades d’OpenStreetMap (col·laboratives): un parc surt com a cobert només si els voluntaris l’han marcat així.',noteDemo:'Dades de mostra preparades a mà per a Donostia i Burgos. Amb GPS i connexió, l’app consulta OpenStreetMap en directe a qualsevol ciutat.',
+  loading:'Buscant plans a la zona…',busy:'Ara mateix els servidors de mapes van lents. Torna-ho a provar d’aquí a un minut.',locating:'Buscant on ets…',ready:'Fet: plans al teu voltant',noGeo:'Aquest dispositiu no ofereix ubicació. Tria una ciutat.',blocked:'No tenim permís per fer servir la teva ubicació. Activa’l a la configuració del mòbil o cerca una ciutat.',offline:'Sense connexió amb OpenStreetMap: mostrem les dades de mostra',notFound:q=>`Aquesta vista prèvia només té dades de mostra de Donostia i Burgos; «${q}» funcionarà a l’app connectada.`,
+  here:'Aquí mateix',walk:n=>`${n} min a peu`,far:'En cotxe o bus',all:'Totes les edats',range:(a,b)=>`${a}–${b} anys`,min:a=>`${a}+ anys`,from:a=>`A partir de ${a} anys`,pg:'Parc infantil',pgc:'Parc infantil cobert',map:'Plans al voltant de la teva posició',rainLbl:'Mode pluja',
+  tabPlaces:'Llocs',tabAgenda:'Agenda',dToday:'Avui',dTom:'Demà',dWeek:'Cap de setmana',dNext:'Propers 10 dies',evCount:n=>`${n} ${n===1?'esdeveniment':'esdeveniments'}`,noEv:'No hi ha esdeveniments en aquestes dates a prop teu. Prova un altre dia o amplia la distància.',noEvCity:'Encara no hi ha esdeveniments carregats per a aquesta ciutat a la demo. Consulta’n l’agenda oficial.',more:'Més informació',allDay:'Tot el dia',until:d=>`Fins al ${d}`,inLang:{es:'En castellà',eu:'En basc'},kinds:{teatro:'Teatre',navidad:'Nadal',expo:'Exposició',mercado:'Mercat',atraccion:'Atracció'},evNote:'Esdeveniments reals de l’agenda oficial de Turisme de Sant Sebastià i Donostia Kultura, del 29 de novembre al 8 de desembre de 2026. Comprova els horaris abans d’anar-hi.',evLive:'L’agenda en directe de qualsevol ciutat arribarà amb el servidor de KidsRadar.',demoDay:'Mostrem l’agenda com si avui fos el 29 de novembre de 2026.',
+  prog:'Veure la programació',agenda:p=>`Agenda infantil de ${p}`,dk_casa:'Casa de cultura: teatre infantil, contacontes, tallers i concerts per a famílies. Consulta les dates a la seva agenda.',dk_teatro:'Teatre amb funcions familiars de titelles, música i dansa durant la temporada. Consulta la programació.',dk_auditorio:'Auditori amb concerts i espectacles; alguns pensats per a famílies.',
+  cats:{todo:'Tot',parque:'Parcs infantils',cubierto:'Parcs coberts',museo:'Museus i ciència',naturaleza:'Natura i platja',atraccion:'Atraccions',biblioteca:'Biblioteques',evento:'Amb esdeveniment',cultura:'Teatre i cultura'}},
+ gl:{gps:'Usar a miña localización',go:'Ir',ph:'Busca unha cidade: Donostia…',indoor:'Baixo teito',outdoor:'Ao aire libre',tapMap:'Toca o mapa para moverte',rainQ:'Chove?',rainSub:'Amosa só plans cubertos ou baixo teito',rainNow:'Está a chover: amosámosche só o cuberto',distance:'Distancia:',
+  count:(n,i)=>`${n} ${n===1?'plan':'plans'} preto · ${i} baixo teito`,none:'Nada por aquí con estes filtros',emptyRain:'Con choiva non hai plans cubertos neste radio. Proba a ampliar a distancia a 10 km.',emptyGen:'Amplía a distancia ou escolle outra categoría.',
+  free:'De balde',paid:'De pago',route:'Como chegar',near:p=>`Preto de ${p}`,nearMe:'Preto de ti',nearPoint:'Preto do punto marcado',live:'datos en directo de OpenStreetMap',demo:'datos de mostra',
+  noteLive:'Datos de OpenStreetMap (colaborativos): un parque figura como cuberto só se os voluntarios o marcaron así.',noteDemo:'Datos de mostra preparados a man para Donostia e Burgos. Con GPS e conexión, a app consulta OpenStreetMap en directo en calquera cidade.',
+  loading:'Buscando plans na zona…',busy:'Os servidores de mapas van lentos agora mesmo. Proba de novo nun minuto.',locating:'Buscando onde estás…',ready:'Listo: plans arredor de ti',noGeo:'Este dispositivo non ofrece localización. Escolle unha cidade.',blocked:'Non temos permiso para usar a túa localización. Actívao nos axustes do móbil ou busca unha cidade.',offline:'Sen conexión con OpenStreetMap: amosamos os datos de mostra',notFound:q=>`Nesta vista previa só hai datos de mostra de Donostia e Burgos; «${q}» funcionará coa app conectada.`,
+  here:'Aquí mesmo',walk:n=>`${n} min a pé`,far:'En coche ou bus',all:'Todas as idades',range:(a,b)=>`${a}–${b} anos`,min:a=>`${a}+ anos`,from:a=>`Desde ${a} anos`,pg:'Parque infantil',pgc:'Parque infantil cuberto',map:'Plans arredor da túa posición',rainLbl:'Modo choiva',
+  tabPlaces:'Lugares',tabAgenda:'Axenda',dToday:'Hoxe',dTom:'Mañá',dWeek:'Fin de semana',dNext:'Próximos 10 días',evCount:n=>`${n} ${n===1?'evento':'eventos'}`,noEv:'Non hai eventos nestas datas preto de ti. Proba outro día ou amplía a distancia.',noEvCity:'Aínda non hai eventos cargados para esta cidade na demo. Mira a súa axenda oficial.',more:'Máis información',allDay:'Todo o día',until:d=>`Ata o ${d}`,inLang:{es:'En castelán',eu:'En éuscaro'},kinds:{teatro:'Teatro',navidad:'Nadal',expo:'Exposición',mercado:'Mercado',atraccion:'Atracción'},evNote:'Eventos reais da axenda oficial de Turismo de San Sebastián e Donostia Kultura, do 29 de novembro ao 8 de decembro de 2026. Comproba os horarios antes de ir.',evLive:'A axenda en directo de calquera cidade chegará co servidor de KidsRadar.',demoDay:'Amosamos a axenda coma se hoxe fose o 29 de novembro de 2026.',
+  prog:'Ver a programación',agenda:p=>`Axenda infantil de ${p}`,dk_casa:'Casa da cultura: teatro infantil, contacontos, obradoiros e concertos para familias. Mira as datas na súa axenda.',dk_teatro:'Teatro con funcións familiares de monicreques, música e danza na tempada. Consulta a programación.',dk_auditorio:'Auditorio con concertos e espectáculos; algúns pensados para familias.',
+  cats:{todo:'Todo',parque:'Parques infantís',cubierto:'Parques cubertos',museo:'Museos e ciencia',naturaleza:'Natureza e praia',atraccion:'Atraccións',biblioteca:'Bibliotecas',evento:'Con evento',cultura:'Teatro e cultura'}}};
+const CITYNAME={donostia:{es:'Donostia / San Sebastián',en:'San Sebastián',fr:'Saint-Sébastien',de:'San Sebastián',eu:'Donostia',ca:'Donostia',gl:'Donostia'},burgos:{es:'Burgos',en:'Burgos',fr:'Burgos',de:'Burgos',eu:'Burgos',ca:'Burgos',gl:'Burgos'}};
+
+const CATS=[{k:'todo'},{k:'parque',c:'#ff5a3c'},{k:'cubierto',c:'#2f7de1'},{k:'museo',c:'#7a4fd6'},{k:'naturaleza',c:'#1f8a5b'},{k:'atraccion',c:'#e0398a'},{k:'biblioteca',c:'#c77700'},{k:'evento',c:'#0e8f9a'}];
+const COL=Object.fromEntries(CATS.map(c=>[c.k,c.c]));
+/* in: true = cubierto o interior · a: 'all' | [min,max] | [min] · d: descripción por idioma */
+const CITIES={
+ donostia:{lat:43.3215,lon:-1.9845,agenda:'https://www.donostiakultura.eus/infantil',items:[
+  {n:'Aquarium Donostia',c:'museo',lat:43.3219,lon:-1.9893,in:true,a:'all',free:false,d:{es:'Túnel bajo el agua con tiburones y museo marítimo. Plan estrella para días de lluvia.',en:'Underwater tunnel with sharks plus a maritime museum. The go-to plan on rainy days.',fr:'Tunnel sous l’eau avec requins et musée maritime. Le plan idéal les jours de pluie.',de:'Unterwassertunnel mit Haien und Schifffahrtsmuseum. Der Klassiker an Regentagen.'}},
+  {n:'Eureka! Zientzia Museoa',c:'museo',lat:43.2963,lon:-1.9707,in:true,a:[3,14],free:false,d:{es:'Museo de la ciencia con módulos para tocar y planetario, en Miramón.',en:'Hands-on science museum with a planetarium, in Miramón.',fr:'Musée des sciences interactif avec planétarium, à Miramón.',de:'Mitmach-Wissenschaftsmuseum mit Planetarium in Miramón.'}},
+  {n:'San Telmo Museoa',c:'museo',lat:43.3245,lon:-1.9840,in:true,a:[6],free:false,d:{es:'Museo de la sociedad vasca en la Parte Vieja; suele tener talleres familiares.',en:'Museum of Basque society in the Old Town; often runs family workshops.',fr:'Musée de la société basque dans la vieille ville ; ateliers en famille fréquents.',de:'Museum der baskischen Gesellschaft in der Altstadt; oft mit Familienworkshops.'}},
+  {n:'Parque cubierto de Loiola (Topo)',c:'cubierto',lat:43.3070,lon:-1.9625,in:true,a:[2,10],free:true,d:{es:'Zona de juegos resguardada en los bajos de la estación de Loiola.',en:'Sheltered play area beneath Loiola train station.',fr:'Aire de jeux abritée sous la gare de Loiola.',de:'Geschützter Spielbereich unter dem Bahnhof Loiola.'}},
+  {n:'Parque cubierto de Arrobitxulo',c:'cubierto',lat:43.3180,lon:-1.9450,in:true,a:[2,10],free:true,d:{es:'Parque infantil techado entre Intxaurrondo, Bidebieta y Herrera.',en:'Roofed playground between Intxaurrondo, Bidebieta and Herrera.',fr:'Aire de jeux couverte entre Intxaurrondo, Bidebieta et Herrera.',de:'Überdachter Spielplatz zwischen Intxaurrondo, Bidebieta und Herrera.'}},
+  {n:'Parque infantil de Alderdi Eder',c:'parque',lat:43.3203,lon:-1.9860,in:false,a:[2,10],free:true,d:{es:'Junto al Ayuntamiento y la Concha; renovado por completo en 2026.',en:'Next to the City Hall and La Concha; fully renovated in 2026.',fr:'À côté de la mairie et de la Concha ; entièrement rénovée en 2026.',de:'Neben Rathaus und La Concha; 2026 komplett erneuert.'}},
+  {n:'Parque de atracciones Monte Igueldo',c:'atraccion',lat:43.3215,lon:-2.0084,in:false,a:'all',free:false,d:{es:'Se sube en un funicular centenario. Horario reducido fuera de temporada: consúltalo antes.',en:'Reached by a century-old funicular. Shorter hours off-season: check before you go.',fr:'On y monte en funiculaire centenaire. Horaires réduits hors saison : vérifiez avant.',de:'Mit der über 100 Jahre alten Standseilbahn erreichbar. Außerhalb der Saison kürzere Zeiten.'}},
+  {n:'Parque de Cristina Enea',c:'naturaleza',lat:43.3135,lon:-1.9765,in:false,a:'all',free:true,d:{es:'Gran parque con pavos reales, patos y estanque, a un paso del centro.',en:'Large park with peacocks, ducks and a pond, close to the centre.',fr:'Grand parc avec paons, canards et étang, près du centre.',de:'Großer Park mit Pfauen, Enten und Teich, nah am Zentrum.'}},
+  {n:'Playa de la Concha',c:'naturaleza',lat:43.3180,lon:-1.9880,in:false,a:'all',free:true,d:{es:'Arena fina y agua tranquila; ideal para castillos de arena todo el año.',en:'Fine sand and calm water; sandcastles all year round.',fr:'Sable fin et eau calme ; châteaux de sable toute l’année.',de:'Feiner Sand und ruhiges Wasser; Sandburgen das ganze Jahr.'}},
+  {n:'Parque de Miramón',c:'naturaleza',lat:43.2985,lon:-1.9720,in:false,a:'all',free:true,d:{es:'Praderas, bosque y zona de juegos; combina bien con Eureka!',en:'Meadows, woods and a play area; pairs well with Eureka!',fr:'Prairies, bois et aire de jeux ; à combiner avec Eureka!',de:'Wiesen, Wald und Spielplatz; passt gut zu Eureka!'}},
+  {n:'Parque de Otxoki',c:'parque',lat:43.3152,lon:-1.9560,in:false,a:[2,10],free:true,d:{es:'Parque de barrio en Intxaurrondo con juegos y espacio para correr.',en:'Neighbourhood park in Intxaurrondo with play equipment and room to run.',fr:'Parc de quartier à Intxaurrondo, jeux et espace pour courir.',de:'Stadtteilpark in Intxaurrondo mit Spielgeräten und Platz zum Toben.'}},
+  {n:'Parque de Larratxo',c:'parque',lat:43.3128,lon:-1.9330,in:false,a:[2,10],free:true,d:{es:'Zona de juegos infantiles y aparatos de ejercicio en Altza.',en:'Playground and outdoor fitness equipment in Altza.',fr:'Aire de jeux et agrès de sport à Altza.',de:'Spielplatz und Fitnessgeräte in Altza.'}}]},
+ burgos:{lat:42.3410,lon:-3.7030,agenda:'https://www.aytoburgos.es',items:[
+  {n:'Museo de la Evolución Humana',c:'museo',lat:42.3393,lon:-3.6966,in:true,a:[5],free:false,d:{es:'Los hallazgos de Atapuerca contados de forma muy visual; talleres para familias.',en:'The Atapuerca finds told in a very visual way; family workshops.',fr:'Les découvertes d’Atapuerca racontées de façon très visuelle ; ateliers familles.',de:'Die Funde von Atapuerca sehr anschaulich erklärt; Familienworkshops.'}},
+  {n:'Museo de Burgos',c:'museo',lat:42.3392,lon:-3.6990,in:true,a:[6],free:false,d:{es:'En la Casa de Miranda, junto al río; visita corta y a cubierto.',en:'In the Casa de Miranda by the river; a short indoor visit.',fr:'Dans la Casa de Miranda, près de la rivière ; visite courte à l’abri.',de:'In der Casa de Miranda am Fluss; kurzer Besuch im Trockenen.'}},
+  {n:'Catedral de Burgos',c:'museo',lat:42.3405,lon:-3.7044,in:true,a:[6],free:false,d:{es:'Busca al Papamoscas, que abre la boca al dar las horas.',en:'Look for the Papamoscas, a figure that opens its mouth on the hour.',fr:'Cherchez le Papamoscas, qui ouvre la bouche à chaque heure.',de:'Such den Papamoscas, der zur vollen Stunde den Mund öffnet.'}},
+  {n:'Biblioteca Pública de Burgos',c:'biblioteca',lat:42.3437,lon:-3.6985,in:true,a:[0,12],free:true,d:{es:'Sala infantil para leer resguardados en la plaza de San Juan.',en:"Children's reading room on Plaza de San Juan.",fr:'Salle jeunesse pour lire au chaud, place San Juan.',de:'Kinderleseraum an der Plaza de San Juan.'}},
+  {n:'Cartuja de Miraflores',c:'museo',lat:42.3370,lon:-3.6630,in:true,a:[8],free:true,d:{es:'Monasterio a las afueras; se puede combinar con Fuentes Blancas.',en:'Monastery on the outskirts; combine it with Fuentes Blancas.',fr:'Monastère en périphérie ; à combiner avec Fuentes Blancas.',de:'Kloster am Stadtrand; gut mit Fuentes Blancas kombinierbar.'}},
+  {n:'Parque del Castillo',c:'naturaleza',lat:42.3433,lon:-3.7080,in:false,a:'all',free:true,d:{es:'Subida con vistas de toda la ciudad y mirador; bueno para gastar energía.',en:'A climb with views over the whole city; great for burning energy.',fr:'Montée avec vue sur toute la ville ; parfait pour se dépenser.',de:'Aufstieg mit Blick über die Stadt; ideal zum Austoben.'}},
+  {n:'Paseo del Espolón',c:'naturaleza',lat:42.3401,lon:-3.7008,in:false,a:'all',free:true,d:{es:'Paseo arbolado junto al Arlanzón, en pleno centro.',en:'Tree-lined promenade by the Arlanzón river, right in the centre.',fr:'Promenade arborée au bord de l’Arlanzón, en plein centre.',de:'Baumbestandene Promenade am Arlanzón, mitten im Zentrum.'}},
+  {n:'Parque de la Isla',c:'parque',lat:42.3415,lon:-3.7140,in:false,a:[2,10],free:true,d:{es:'Jardín junto al río con zona de juegos infantiles.',en:'Riverside garden with a playground.',fr:'Jardin au bord de la rivière avec aire de jeux.',de:'Garten am Fluss mit Spielplatz.'}},
+  {n:'Parque El Parral',c:'naturaleza',lat:42.3360,lon:-3.7200,in:false,a:'all',free:true,d:{es:'Gran zona verde junto al Hospital del Rey, con mucho espacio.',en:'Large green space next to the Hospital del Rey, with plenty of room.',fr:'Grand espace vert près de l’Hospital del Rey, beaucoup de place.',de:'Große Grünfläche beim Hospital del Rey mit viel Platz.'}},
+  {n:'Parque de Fuentes Blancas',c:'naturaleza',lat:42.3380,lon:-3.6450,in:false,a:'all',free:true,d:{es:'Pinar con merenderos y playa fluvial en verano.',en:'Pine woods with picnic areas and a river beach in summer.',fr:'Pinède avec aires de pique-nique et plage fluviale en été.',de:'Pinienwald mit Picknickplätzen und Flussbad im Sommer.'}},
+  {n:'Parque Félix Rodríguez de la Fuente',c:'parque',lat:42.3460,lon:-3.6870,in:false,a:[2,10],free:true,d:{es:'Parque de barrio con juegos infantiles en Gamonal.',en:'Neighbourhood park with a playground in Gamonal.',fr:'Parc de quartier avec aire de jeux à Gamonal.',de:'Stadtteilpark mit Spielplatz in Gamonal.'}}]}};
+
+/* Descripciones en euskera, catalán y gallego (por nombre del plan) */
+const DESC3={
+ 'Aquarium Donostia':['Marrazoak dituen ur azpiko tunela eta itsas museoa. Euri egunetarako plan ezin hobea.','Túnel sota l’aigua amb taurons i museu marítim. El pla estrella per als dies de pluja.','Túnel baixo a auga con quenllas e museo marítimo. O plan estrela para os días de choiva.'],
+ 'Eureka! Zientzia Museoa':['Ukitzeko moduluak eta planetarioa dituen zientzia museoa, Miramonen.','Museu de la ciència amb mòduls per tocar i planetari, a Miramón.','Museo da ciencia con módulos para tocar e planetario, en Miramón.'],
+ 'San Telmo Museoa':['Euskal gizartearen museoa Alde Zaharrean; familientzako tailerrak izan ohi ditu.','Museu de la societat basca a la Part Vella; sovint fa tallers familiars.','Museo da sociedade vasca na Parte Vella; adoita ter obradoiros familiares.'],
+ 'Parque cubierto de Loiola (Topo)':['Loiolako geltokiaren azpian dagoen jolasgune babestua.','Zona de jocs resguardada sota l’estació de Loiola.','Zona de xogos resgardada baixo a estación de Loiola.'],
+ 'Parque cubierto de Arrobitxulo':['Haur parke estalia Intxaurrondo, Bidebieta eta Herrera artean.','Parc infantil cobert entre Intxaurrondo, Bidebieta i Herrera.','Parque infantil cuberto entre Intxaurrondo, Bidebieta e Herrera.'],
+ 'Parque infantil de Alderdi Eder':['Udaletxearen eta Kontxaren ondoan; 2026an guztiz berritua.','Al costat de l’Ajuntament i la Concha; renovat del tot el 2026.','Xunto ao Concello e á Concha; renovado por completo en 2026.'],
+ 'Parque de atracciones Monte Igueldo':['Mende bat baino gehiagoko funikularrean igotzen da. Denboraldiz kanpo ordutegia laburragoa da: begiratu aurretik.','S’hi puja amb un funicular centenari. Fora de temporada l’horari és reduït: consulta’l abans.','Sóbese nun funicular centenario. Fóra de tempada o horario é reducido: consúltao antes.'],
+ 'Parque de Cristina Enea':['Parke handia, paumak, ahateak eta urmaela dituena, erdigunetik gertu.','Gran parc amb paons, ànecs i estany, a tocar del centre.','Gran parque con pavóns, patos e estanque, a un paso do centro.'],
+ 'Playa de la Concha':['Hondar fina eta ur lasaia; urte osoan hondar-gazteluak egiteko aproposa.','Sorra fina i aigua tranquil·la; ideal per fer castells de sorra tot l’any.','Area fina e auga tranquila; ideal para castelos de area todo o ano.'],
+ 'Parque de Miramón':['Belazeak, basoa eta jolasgunea; Eureka!rekin ondo uztartzen da.','Prats, bosc i zona de jocs; combina bé amb l’Eureka!','Prados, bosque e zona de xogos; combina ben con Eureka!'],
+ 'Parque de Otxoki':['Intxaurrondoko auzo-parkea, jolasekin eta korrika egiteko lekuarekin.','Parc de barri a Intxaurrondo amb jocs i espai per córrer.','Parque de barrio en Intxaurrondo con xogos e espazo para correr.'],
+ 'Parque de Larratxo':['Haurrentzako jolasgunea eta ariketa egiteko aparatuak Altzan.','Zona de jocs infantils i aparells d’exercici a Altza.','Zona de xogos infantís e aparellos de exercicio en Altza.'],
+ 'Museo de la Evolución Humana':['Atapuercako aurkikuntzak modu oso bisualean kontatuta; familientzako tailerrak.','Les troballes d’Atapuerca explicades de manera molt visual; tallers per a famílies.','Os achados de Atapuerca contados de forma moi visual; obradoiros para familias.'],
+ 'Museo de Burgos':['Miranda etxean, ibaiaren ondoan; bisita laburra eta estalpean.','A la Casa de Miranda, vora el riu; visita curta i a cobert.','Na Casa de Miranda, xunto ao río; visita curta e baixo teito.'],
+ 'Catedral de Burgos':['Bilatu Papamoscas, orduak jotzean ahoa irekitzen duen irudia.','Busca el Papamoscas, que obre la boca quan toquen les hores.','Busca o Papamoscas, que abre a boca ao dar as horas.'],
+ 'Biblioteca Pública de Burgos':['Haurrentzako irakurketa-gela San Juan plazan.','Sala infantil per llegir a recer a la plaça de San Juan.','Sala infantil para ler resgardados na praza de San Juan.'],
+ 'Cartuja de Miraflores':['Hiri inguruko monasterioa; Fuentes Blancasekin uztar daiteke.','Monestir als afores; es pot combinar amb Fuentes Blancas.','Mosteiro nas aforas; pódese combinar con Fuentes Blancas.'],
+ 'Parque del Castillo':['Hiri osoaren ikuspegiak dituen igoera; energia xahutzeko ona.','Pujada amb vistes de tota la ciutat; ideal per cremar energia.','Subida con vistas de toda a cidade; boa para gastar enerxía.'],
+ 'Paseo del Espolón':['Zuhaitzez betetako pasealekua Arlanzón ibaiaren ondoan, erdigunean.','Passeig arbrat vora l’Arlanzón, en ple centre.','Paseo arborado xunto ao Arlanzón, en pleno centro.'],
+ 'Parque de la Isla':['Ibai ondoko lorategia, haurrentzako jolasgunearekin.','Jardí vora el riu amb zona de jocs infantils.','Xardín xunto ao río con zona de xogos infantís.'],
+ 'Parque El Parral':['Gune berde handia Hospital del Reyren ondoan, leku askorekin.','Gran zona verda al costat de l’Hospital del Rey, amb molt d’espai.','Gran zona verde xunto ao Hospital del Rey, con moito espazo.'],
+ 'Parque de Fuentes Blancas':['Pinudia, piknik-guneekin eta udan ibai-hondartzarekin.','Pineda amb zones de pícnic i platja fluvial a l’estiu.','Piñeiral con merendeiros e praia fluvial no verán.'],
+ 'Parque Félix Rodríguez de la Fuente':['Gamonaleko auzo-parkea, haur jolasekin.','Parc de barri amb jocs infantils a Gamonal.','Parque de barrio con xogos infantís en Gamonal.']};
+for(const[key,c] of Object.entries(CITIES))for(const i of c.items){const x=DESC3[i.n];if(x)Object.assign(i.d,{eu:x[0],ca:x[1],gl:x[2]});i.q=i.n+', '+(key==='donostia'?'Donostia-San Sebastián':'Burgos')}
+
+/* ---------- Agenda: eventos reales con fecha (demo: Donostia, 29 nov – 8 dic 2026) ---------- */
+const AGD='https://sansebastianturismoa.eus/agenda-eventos/?municipio=Donostia+%2F+San+Sebasti%C3%A1n';
+const EVENTS={donostia:[
+ {t:'Ezezagunok: «Exacticamente diversa»',k:'teatro',v:'Teatro Victoria Eugenia',lat:43.3226,lon:-1.9822,in:true,from:'2026-11-29',to:'2026-11-29',time:'19:00',price:'8 / 20 €',lang:'es',url:'https://www.victoriaeugenia.eus/es/agenda-entradas/3-exacticamente-diversa?ide=42261'},
+ {t:'Gran Noria de Navidad',k:'atraccion',v:'Alderdi Eder',lat:43.3203,lon:-1.9860,in:false,from:'2026-11-29',to:'2026-12-08',url:AGD},
+ {t:'Mauricio Antón: «Arte y paleontología»',k:'expo',v:'San Telmo Museoa',lat:43.3245,lon:-1.9840,in:true,from:'2026-11-29',to:'2026-12-08',url:AGD},
+ {t:'Belén de la plaza Gipuzkoa',k:'navidad',v:'Plaza Gipuzkoa',lat:43.3218,lon:-1.9832,in:false,from:'2026-12-04',to:'2026-12-08',free:true,url:AGD},
+ {t:'Mercado de Navidad',k:'mercado',v:'Paseo del Urumea',lat:43.3207,lon:-1.9800,in:false,from:'2026-12-04',to:'2026-12-08',free:true,url:AGD},
+ {t:'Mercado de artesanía de Navidad',k:'mercado',v:'La Bretxa',lat:43.3237,lon:-1.9838,in:false,from:'2026-12-06',to:'2026-12-08',free:true,url:AGD}]};
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dOf=s=>new Date(s+'T12:00:00');
+const addD=(s,n)=>{const d=dOf(s);d.setDate(d.getDate()+n);return isoOf(d)};
+const REAL=isoOf(new Date());
+const BASE=REAL>='2026-11-29'&&REAL<='2026-12-08'?REAL:'2026-11-29';
+function dayRange(k){const t=BASE,w=dOf(t).getDay();
+ if(k==='today')return[t,t];if(k==='tom')return[addD(t,1),addD(t,1)];
+ if(k==='week'){if(w===6)return[t,addD(t,1)];if(w===0)return[t,t];const sat=addD(t,6-w);return[sat,addD(sat,1)]}
+ return[t,addD(t,9)]}
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={tab:'places',day:'today',pos:null,where:'city',mode:'demo',items:[],cat:'todo',r:3000,rain:false,rainNow:false,sel:null,city:null,liveLabel:'',lang:'es'};
+let saved={};try{saved=JSON.parse(localStorage.getItem('kidsradar')||'{}')}catch(e){}
+if(saved.cat&&CATS.some(c=>c.k===saved.cat))st.cat=saved.cat;if(saved.r)st.r=saved.r;
+st.lang=saved.lang||((navigator.languages||[navigator.language||'es']).map(l=>String(l).slice(0,2).toLowerCase()).find(l=>T[l]))||'en';
+const save=()=>{try{localStorage.setItem('kidsradar',JSON.stringify({cat:st.cat,r:st.r,lang:st.lang}))}catch(e){}};
+const t=()=>T[st.lang];
+
+function dist(a,b,c,d){const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toLocaleString(st.lang,{maximumFractionDigits:1,minimumFractionDigits:1})+' km';
+const walk=m=>{const n=Math.round(m/75);return n<1?t().here:n>60?t().far:t().walk(n)};
+const age=a=>!a?'':a==='all'?t().all:a.length===2?t().range(a[0],a[1]):t().min(a[0]);
+const toast=x=>{const e=$('#toast');e.textContent=x;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),4200)};
+const nameOf=i=>i.n||((i.c==='cubierto'?t().pgc:t().pg)+(i.park?' · '+i.park:''));
+const descOf=i=>i.d&&typeof i.d==='object'?(i.d[st.lang]||i.d.es):i.d||(i.dk?t()['dk_'+i.dk]:'');
+const safeURL=u=>/^https?:\/\//i.test(u||'')?u:'';
+const whereText=()=>{const L=t();return st.where==='gps'?L.nearMe:st.where==='point'?L.nearPoint:L.near(st.where==='live'?st.liveLabel:CITYNAME[st.city]?.[st.lang]||'')};
+
+/* Sitios + lugares que tienen un evento hoy o en los próximos 10 días */
+function placesWithEvents(){
+ const items=st.items.map(i=>({...i}));
+ if(st.mode!=='demo')return items;
+ const[a,b]=dayRange('next'),extra={};
+ for(const e of EVENTS[st.city]||[]){
+  if(!(e.from<=b&&e.to>=a))continue;
+  const ev={...e,first:e.from>a?e.from:a};
+  const host=items.find(p=>dist(p.lat,p.lon,e.lat,e.lon)<80);
+  if(host){(host.ev=host.ev||[]).push(ev);continue}
+  const x=extra[e.v]||(extra[e.v]={n:e.v,c:'evento',lat:e.lat,lon:e.lon,in:e.in,q:e.v+', Donostia-San Sebastián',ev:[]});x.ev.push(ev);
+ }
+ for(const i of items)if(i.ev)i.ev.sort((x,y)=>x.first.localeCompare(y.first));
+ return items.concat(Object.values(extra).map(x=>(x.ev.sort((p,q)=>p.first.localeCompare(q.first)),x)));
+}
+function evWhen(e){const L=t();const d=e.first===BASE?L.dToday:e.first===addD(BASE,1)?L.dTom:new Intl.DateTimeFormat(st.lang,{weekday:'short',day:'numeric'}).format(dOf(e.first));return d+(e.time?' '+e.time:'')}
+function visible(){
+ return placesWithEvents().map((i,k)=>({...i,id:k,m:dist(st.pos.lat,st.pos.lon,i.lat,i.lon)}))
+  .filter(i=>i.m<=st.r&&(!st.rain||i.in)&&(st.cat==='todo'||i.c===st.cat||(st.cat==='evento'&&i.ev)))
+  .sort((a,b)=>a.m-b.m);
+}
+
+function staticTexts(){
+ document.documentElement.lang=st.lang;$('#lang').value=st.lang;
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t()[e.dataset.t]);
+ $('#q').placeholder=t().ph;$('#q').setAttribute('aria-label',t().ph);
+ $('#map').setAttribute('aria-label',t().map);$('#rain').setAttribute('aria-label',t().rainLbl);
+ $('#rainTxt').textContent=st.rainNow&&st.rain?t().rainNow:t().rainSub;
+}
+
+function renderCats(){
+ $('#cats').innerHTML=CATS.map(c=>`<button class="chip" data-cat="${c.k}" aria-pressed="${st.cat===c.k}">${c.c?`<svg aria-hidden="true" style="color:${c.c}"><use href="#i-${c.k}"/></svg>`:''}${esc(t().cats[c.k])}</button>`).join('');
+ document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===st.r));
+}
+
+function renderList(v){
+ const n=v.length,indoor=v.filter(i=>i.in).length,L=t();
+ $('#count').textContent=n?L.count(n,indoor):L.none;
+ $('#list').innerHTML=n?v.map(i=>{const open=st.sel===i.id,d=descOf(i);return `<li class="item${open?' sel':''}">
+  <button type="button" data-sel="${i.id}" aria-expanded="${open}">
+   <span class="ic" style="background:${COL[i.c]}"><svg aria-hidden="true"><use href="#i-${i.c}"/></svg></span>
+   <span><h3>${esc(nameOf(i))}</h3><span class="meta"><span class="tag" style="color:${i.in?'var(--in)':'var(--out)'}">${i.in?L.indoor:L.outdoor}</span>${i.a?`<span>${esc(age(i.a))}</span>`:i.minAge?`<span>${esc(L.from(i.minAge))}</span>`:''}${i.free===true?`<span class="tag" style="color:var(--ok)">${L.free}</span>`:i.free===false?`<span>${L.paid}</span>`:''}${(i.ev||[]).map(e=>`<span class="evline">${esc(evWhen(e))} · ${esc(e.t)}</span>`).join('')}</span></span>
+   <span class="dist">${fmtD(i.m)}<small>${walk(i.m)}</small></span>
+  </button>
+  ${open?`<div class="more">${d?`<p>${esc(d)}</p>`:''}<div class="acts">${(i.ev||[]).map(e=>`<a href="${esc(safeURL(e.url))}" target="_blank" rel="noopener">${L.more}: ${esc(e.t.length>28?e.t.slice(0,27)+'…':e.t)}</a>`).join('')}${safeURL(i.prog)?`<a href="${esc(safeURL(i.prog))}" target="_blank" rel="noopener">${L.prog}</a>`:''}<a class="${safeURL(i.prog)||i.ev?'alt':''}" href="https://www.google.com/maps/dir/?api=1&destination=${i.q?encodeURIComponent(i.q):i.lat+','+i.lon}" target="_blank" rel="noopener">${L.route}</a></div></div>`:''}
+ </li>`}).join(''):`<li class="empty">${st.rain?L.emptyRain:L.emptyGen}</li>`;
+}
+
+function visibleEvents(){
+ if(st.mode!=='demo')return[];
+ const[a,b]=dayRange(st.day);
+ return (EVENTS[st.city]||[]).map((e,k)=>({...e,n:e.t,id:1000+k,first:e.from>a?e.from:a,m:dist(st.pos.lat,st.pos.lon,e.lat,e.lon)}))
+  .filter(e=>e.from<=b&&e.to>=a&&e.m<=st.r&&(!st.rain||e.in))
+  .sort((x,y)=>x.first.localeCompare(y.first)||(x.time||'99').localeCompare(y.time||'99')||x.m-y.m);
+}
+function renderEvents(v){
+ const L=t(),fd=(s,o)=>new Intl.DateTimeFormat(st.lang,o).format(dOf(s));
+ $('#count').textContent=v.length?L.evCount(v.length):'';
+ const none=st.mode!=='demo'?L.evLive:!(EVENTS[st.city]||[]).length?L.noEvCity:L.noEv;
+ $('#list').innerHTML=v.length?v.map(e=>{const open=st.sel===e.id;return `<li class="item${open?' sel':''}">
+  <button type="button" data-sel="${e.id}" aria-expanded="${open}">
+   <span class="date"><small>${esc(fd(e.first,{weekday:'short'}))}</small><b>${dOf(e.first).getDate()}</b></span>
+   <span><h3>${esc(e.t)}</h3><span class="meta"><span class="tag">${e.time?esc(e.time):L.allDay}</span><span>${esc(e.v)}</span><span class="tag" style="color:${e.in?'var(--in)':'var(--out)'}">${e.in?L.indoor:L.outdoor}</span>${e.from!==e.to?`<span>${esc(L.until(fd(e.to,{day:'numeric',month:'long'})))}</span>`:''}${e.free?`<span class="tag" style="color:var(--ok)">${L.free}</span>`:e.price?`<span class="tag">${esc(e.price)}</span>`:''}${e.lang?`<span>${esc(L.inLang[e.lang]||'')}</span>`:''}<span>${esc(L.kinds[e.k]||'')}</span></span></span>
+   <span class="dist">${fmtD(e.m)}<small>${walk(e.m)}</small></span>
+  </button>
+  ${open?`<div class="more"><div class="acts"><a href="${esc(safeURL(e.url))}" target="_blank" rel="noopener">${L.more}</a><a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(e.v+', Donostia-San Sebastián')}" target="_blank" rel="noopener">${L.route}</a></div></div>`:''}
+ </li>`}).join(''):`<li class="empty">${none}</li>`;
+ $('#note').textContent=st.mode==='demo'&&(EVENTS[st.city]||[]).length?L.evNote+(BASE!==REAL?' '+L.demoDay:''):'';
+}
+function renderTabs(){
+ document.querySelectorAll('[data-tab]').forEach(b=>{b.textContent=t()[b.dataset.tab==='places'?'tabPlaces':'tabAgenda'];b.setAttribute('aria-selected',st.tab===b.dataset.tab)});
+ $('#cats').hidden=st.tab!=='places';$('#days').hidden=st.tab!=='agenda';
+ $('#days').innerHTML=[['today','dToday'],['tom','dTom'],['week','dWeek'],['next','dNext']].map(([k,l])=>`<button class="chip" data-day="${k}" aria-pressed="${st.day===k}">${t()[l]}</button>`).join('');
+}
+
+const svg=$('#map');let proj=null;
+function drawMap(v){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!st.pos)return;
+ const cx=W/2,cy=H/2,R=Math.min(W,H)/2-22,k=R/st.r,cos=Math.cos(st.pos.lat*Math.PI/180);
+ proj={cx,cy,k,cos};
+ const xy=i=>[cx+(i.lon-st.pos.lon)*111320*cos*k,cy-(i.lat-st.pos.lat)*110540*k];
+ const rings=[1/3,2/3,1].map(f=>{const r=R*f;return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="${f===1?'0':'6 6'}"/><text x="${cx+4}" y="${cy-r+16}" font-size="12" fill="var(--soft)" font-weight="700">${fmtD(st.r*f)}</text>`}).join('');
+ const pins=v.slice().reverse().map(i=>{const[x,y]=xy(i),col=i.in?'var(--in)':'var(--out)',s=st.sel===i.id,a=s?11:8,h=s?26:20;return `<g data-sel="${i.id}" style="cursor:pointer" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(nameOf(i))}</title><ellipse cx="0" cy="2" rx="${s?8:6}" ry="3" fill="#0003"/><path d="M0 0c-${a}-${h*.45}-${a}-${h} 0-${h}s${a} ${h*.55} 0 ${h}Z" fill="${col}" stroke="var(--bg)" stroke-width="2"/><circle cx="0" cy="-${h*.65}" r="${s?4.5:3.4}" fill="var(--bg)"/></g>`}).join('');
+ const sel=v.find(i=>i.id===st.sel);let label='';
+ if(sel){const[x,y]=xy(sel),nm=nameOf(sel),tx=nm.length>26?nm.slice(0,25)+'…':nm,w=tx.length*7.4+18,lx=Math.max(6,Math.min(W-w-6,x-w/2)),ly=y-62<6?y+10:y-62;label=`<rect x="${lx}" y="${ly}" width="${w}" height="26" rx="13" fill="var(--ink)"/><text x="${lx+9}" y="${ly+18}" font-size="13" font-weight="800" fill="var(--bg)">${esc(tx)}</text>`}
+ svg.innerHTML=`<rect width="${W}" height="${H}" fill="transparent" data-bg="1"/>${rings}<circle class="me" cx="${cx}" cy="${cy}" r="9" fill="var(--in)"/><circle cx="${cx}" cy="${cy}" r="9" fill="var(--in)" stroke="var(--bg)" stroke-width="3"/>${pins}${label}`;
+}
+const ro=new ResizeObserver(()=>{if(st.pos)drawMap(st.tab==='agenda'?visibleEvents():visible())});ro.observe($('#fig'));
+
+function render(){
+ const L=t();staticTexts();renderCats();renderTabs();
+ let v;if(st.tab==='agenda'){v=visibleEvents();renderEvents(v)}else{v=visible();renderList(v)}drawMap(v);
+ $('#where').innerHTML=`<svg width="20" height="20" aria-hidden="true"><use href="#i-gps"/></svg>${esc(whereText())} <small>· ${st.mode==='live'?L.live:L.demo}</small>`;
+ if(st.tab==='places')$('#note').textContent=st.mode==='live'?L.noteLive:L.noteDemo;
+ const ag=$('#agenda'),au=st.mode==='demo'&&CITIES[st.city]?.agenda;ag.hidden=!au;if(au){ag.href=au;ag.textContent=L.agenda(CITYNAME[st.city][st.lang])+' ↗'}
+ $('#rain').setAttribute('aria-checked',st.rain);
+}
+
+function setCity(key){const c=CITIES[key];st.city=key;st.where='city';st.pos={lat:c.lat,lon:c.lon};st.items=c.items;st.mode='demo';st.sel=null;render()}
+
+/* ---------- Modo en directo: GPS + OpenStreetMap + tiempo (funciona fuera de la vista previa) ---------- */
+async function getJSON(url,ms=12000){const ac=new AbortController(),h=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(h)}}
+function classify(g){
+ const cov=g.covered==='yes'||g.indoor==='yes';
+ if(g.leisure==='playground')return{c:cov?'cubierto':'parque',in:cov};
+ if(g.leisure==='indoor_play'||g.leisure==='trampoline_park')return{c:'cubierto',in:true};
+ if(g.tourism==='museum'||g.tourism==='aquarium')return{c:'museo',in:true};
+ if(g.amenity==='library')return{c:'biblioteca',in:true};
+ if(g.tourism==='zoo'||g.tourism==='theme_park'||g.leisure==='water_park')return{c:'atraccion',in:false};
+ return{c:'naturaleza',in:false};
+}
+/* Varios servidores públicos de OpenStreetMap: si uno falla o va lento, se prueba el siguiente */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function loadLive(lat,lon,where,label=''){
+ const R=Math.min(st.r,5000),a=`(around:${R},${lat},${lon})`;
+ const q=`[out:json][timeout:25];(nwr["leisure"="playground"]${a};nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"]${a};nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"]${a};nwr["amenity"="library"]${a};nwr["leisure"="park"]["name"]${a};);out center 400;`;
+ let j=null;
+ for(const m of OVERPASS){try{const ac=new AbortController(),h=setTimeout(()=>ac.abort(),18000);
+  const r=await fetch(m,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(h);
+  if(r.ok){j=await r.json();break}}catch(e){}}
+ if(!j)throw new Error('overpass');
+ const items=j.elements.map(e=>{const g=e.tags||{},p=e.center||e,k=classify(g);
+  return{n:g['name:'+st.lang]||g.name||'',c:k.c,in:k.in,lat:p.lat,lon:p.lon,free:g.fee==='no'?true:g.fee==='yes'?false:null,minAge:g.min_age||'',dk:k.dk,prog:g.website||g['contact:website']||'',d:g.description||''}}).filter(i=>i.lat);
+ const parks=items.filter(i=>i.c==='naturaleza'&&i.n);
+ for(const i of items)if(!i.n&&(i.c==='parque'||i.c==='cubierto')){let best=null,bd=200;for(const p of parks){const dd=dist(i.lat,i.lon,p.lat,p.lon);if(dd<bd){bd=dd;best=p}}if(best)i.park=best.n}
+ st.pos={lat,lon};st.where=where;st.liveLabel=label;st.items=items;st.mode='live';st.live={lat,lon,where,label,R};st.sel=null;st.city=null;
+ try{const w=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code`,6000);const c=w.current||{};if(c.precipitation>0||(c.weather_code>=51&&c.weather_code<=82)){st.rain=true;st.rainNow=true}}catch(e){}
+ render();
+}
+const nearestCity=(lat,lon)=>Object.keys(CITIES).sort((x,y)=>dist(lat,lon,CITIES[x].lat,CITIES[x].lon)-dist(lat,lon,CITIES[y].lat,CITIES[y].lon))[0];
+
+$('#gps').addEventListener('click',()=>{
+ if(!navigator.geolocation){toast(t().noGeo);return}
+ toast(t().locating);
+ navigator.geolocation.getCurrentPosition(async p=>{
+  const{latitude:lat,longitude:lon}=p.coords;
+  try{await loadLive(lat,lon,'gps');toast(t().ready)}
+  catch(e){const c=nearestCity(lat,lon);if(dist(lat,lon,CITIES[c].lat,CITIES[c].lon)<30000){setCity(c);st.pos={lat,lon};st.where='gps';render();toast(t().offline)}else toast(t().busy)}
+ },()=>toast(t().blocked),{enableHighAccuracy:true,timeout:10000});
+});
+$('#search').addEventListener('submit',async e=>{
+ e.preventDefault();const q=$('#q').value.trim();if(!q)return;
+ const n=q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+ const local=/donosti|san seba|saint-seba/.test(n)?'donostia':/burgos/.test(n)?'burgos':null;
+ let geo=null;try{const r=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=${st.lang}&q=`+encodeURIComponent(q),8000);geo=r[0]||null}catch(err){}
+ if(geo){toast(t().loading);try{await loadLive(+geo.lat,+geo.lon,'live',geo.display_name.split(',')[0]);toast(t().ready);return}catch(err){if(!local){toast(t().busy);return}}}
+ if(local){setCity(local);return}
+ toast(t().notFound(q));
+});
+$('#lang').addEventListener('change',e=>{st.lang=e.target.value;save();render()});
+document.addEventListener('click',e=>{
+ const tb=e.target.closest('[data-tab]');if(tb){st.tab=tb.dataset.tab;st.sel=null;render();return}
+ const dy=e.target.closest('[data-day]');if(dy){st.day=dy.dataset.day;st.sel=null;render();return}
+ const cat=e.target.closest('[data-cat]');if(cat){st.cat=cat.dataset.cat;st.sel=null;save();render();return}
+ const r=e.target.closest('[data-r]');if(r){st.r=+r.dataset.r;save();render();if(st.mode==='live'&&st.live&&st.r>st.live.R&&st.live.R<5000){const l=st.live;toast(t().loading);loadLive(l.lat,l.lon,l.where,l.label).then(()=>toast(t().ready)).catch(()=>toast(t().busy))}return}
+ const s=e.target.closest('[data-sel]');
+ if(s){const id=+s.dataset.sel;st.sel=st.sel===id?null:id;render();if(s.tagName.toLowerCase()==='g'){const b=document.querySelector(`.item [data-sel="${id}"]`);b&&b.scrollIntoView({behavior:'smooth',block:'nearest'})}return}
+ if(e.target.closest('[data-bg]')&&proj){const b=svg.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  st.pos={lat:st.pos.lat-(y-proj.cy)/proj.k/110540,lon:st.pos.lon+(x-proj.cx)/proj.k/111320/proj.cos};st.where='point';st.sel=null;render()}
+});
+$('#rain').addEventListener('click',()=>{st.rain=!st.rain;if(!st.rain)st.rainNow=false;render()});
+
+setCity('donostia');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+KIDSRADAR · CÓMO INSTALAR LA APP EN TU MÓVIL ANDROID
+=====================================================
+
+No hace falta instalar nada en el ordenador. GitHub (gratis) crea la app por ti
+en unos 5-8 minutos y te deja un enlace para descargarla en el móvil.
+
+1. CREA UNA CUENTA EN GITHUB (si no tienes)
+   - Entra en https://github.com y pulsa "Sign up". Es gratis.
+
+2. CREA UN "REPOSITORIO" (una carpeta en GitHub)
+   - Arriba a la derecha, pulsa "+" y luego "New repository".
+   - Nombre: kidsradar
+   - Márcalo como "Public" (así podrás descargar la app en el móvil sin iniciar sesión).
+   - Pulsa "Create repository".
+
+3. SUBE LOS ARCHIVOS
+   - Descomprime el ZIP en tu ordenador.
+   - En la página del repositorio, pulsa el enlace "uploading an existing file".
+   - Abre la carpeta descomprimida "kidsradar-app" y arrastra TODO lo que hay dentro
+     (las carpetas .github y www, y los archivos package.json, capacitor.config.json
+     y LEEME.txt) a la ventana del navegador. Usa Chrome o Edge.
+   - Abajo, pulsa "Commit changes".
+
+4. ESPERA A QUE SE CREE LA APP
+   - Pulsa la pestaña "Actions" del repositorio. Verás "Crear APK de KidsRadar"
+     con un círculo amarillo girando. Tarda unos 5-8 minutos.
+   - Cuando aparezca el tick verde, ya está.
+   - Si sale una cruz roja, avisa a Claude y pega lo que pone el error.
+
+5. DESCARGA E INSTALA EN EL MÓVIL
+   - En el móvil, abre: https://github.com/TU-USUARIO/kidsradar/releases
+     (cambia TU-USUARIO por tu nombre de usuario de GitHub).
+   - Pulsa "KidsRadar.apk" para descargarlo.
+   - Ábrelo. Android te pedirá permiso para "instalar apps de origen desconocido":
+     acéptalo solo para tu navegador.
+   - Si Google Play Protect avisa de que es una app desconocida, pulsa
+     "Más detalles" > "Instalar de todas formas". Es normal en apps de prueba
+     que no vienen de Google Play.
+   - Abre KidsRadar y pulsa "Usar mi ubicación". Acepta el permiso de ubicación.
+
+SI NO APARECE NADA EN "ACTIONS"
+   A veces el navegador no sube la carpeta oculta ".github". Entonces:
+   - En el repositorio, pulsa "Add file" > "Create new file".
+   - Como nombre escribe exactamente:  .github/workflows/crear-apk.yml
+   - Abre el archivo crear-apk.yml del ZIP con el Bloc de notas, copia todo y pégalo.
+   - Pulsa "Commit changes". La app empezará a crearse en "Actions".
+
+PARA ACTUALIZAR LA APP MÁS ADELANTE
+   Sube de nuevo el archivo www/index.html que te dé Claude. GitHub creará otra
+   versión ("prueba-2", "prueba-3"…) en la misma página de descargas.
