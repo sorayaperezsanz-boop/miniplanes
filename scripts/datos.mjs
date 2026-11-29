@@ -9,40 +9,67 @@ const COMUNIDADES = ['ES-C','ES-LU','ES-OR','ES-PO','ES-AS','ES-CB','ES-BI','ES-
   'ES-HU','ES-Z','ES-TE','ES-B','ES-GI','ES-L','ES-T','ES-MD','ES-AV','ES-BU','ES-LE','ES-P','ES-SA','ES-SG',
   'ES-SO','ES-VA','ES-ZA','ES-AB','ES-CR','ES-CU','ES-GU','ES-TO','ES-BA','ES-CC','ES-A','ES-CS','ES-V','ES-MC',
   'ES-IB','ES-AL','ES-CA','ES-CO','ES-GR','ES-H','ES-J','ES-MA','ES-SE','ES-GC','ES-TF','ES-CE','ES-ML'];
-const SERVIDORES = ['https://overpass-api.de/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+const SERVIDORES = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'];
 const TS = 0.2;                      // tamaño de cada zona en grados
 const IDIOMAS = ['es','eu','ca','gl','en','fr','de'];
 const OUT = process.env.OUT_DIR || 'data';
 const espera = ms => new Promise(r => setTimeout(r, process.env.FAST ? 0 : ms));
 
-const consulta = c => `[out:json][timeout:600];area["ISO3166-2"="${c}"]->.a;(` +
-  `nwr["leisure"="playground"](area.a);` +
-  `nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"](area.a);` +
-  `nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"](area.a);` +
-  `nwr["amenity"="library"](area.a);` +
-  `nwr["leisure"="park"]["name"](area.a););out center tags;`;
+// Consulta de una provincia entera o, si es muy grande, de un trozo (caja) de ella
+const consulta = (c, caja = '') => `[out:json][timeout:300];area["ISO3166-2"="${c}"]->.a;(` +
+  `nwr["leisure"="playground"](area.a)${caja};` +
+  `nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"](area.a)${caja};` +
+  `nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"](area.a)${caja};` +
+  `nwr["amenity"="library"](area.a)${caja};` +
+  `nwr["leisure"="park"]["name"](area.a)${caja};);out center tags;`;
 
-async function pedir(q, etiqueta) {
-  for (let intento = 0; intento < 9; intento++) {
+async function pedir(q, etiqueta, intentos = 6, vacioValido = false) {
+  for (let intento = 0; intento < intentos; intento++) {
     const url = SERVIDORES[intento % SERVIDORES.length];
     try {
       const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'KidsRadar/1.0 (datos semanales)' },
-        signal: AbortSignal.timeout(660000) });
+        signal: AbortSignal.timeout(360000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.remark && /error|timed out|out of memory/i.test(j.remark)) throw new Error(j.remark);
-      if (!Array.isArray(j.elements) || j.elements.length === 0) throw new Error('respuesta vacía');
+      if (!Array.isArray(j.elements)) throw new Error('respuesta rara');
+      if (j.elements.length === 0 && !vacioValido) throw new Error('respuesta vacía');
       console.log(`  ${etiqueta}: ${j.elements.length} elementos (${new URL(url).host})`);
       return j.elements;
     } catch (e) {
       console.log(`  ${etiqueta}: intento ${intento + 1} falló (${new URL(url).host}): ${e.message}`);
-      await espera(20000 * (intento + 1));
+      await espera(Math.min(60000, 15000 * (intento + 1)));
     }
   }
   throw new Error(`No se pudieron descargar los datos de ${etiqueta}`);
+}
+
+// Provincia entera; si falla, se parte en 4 trozos (y cada trozo que falle, en 4 más)
+async function pedirProvincia(c) {
+  try { return await pedir(consulta(c), c, 3); } catch (e) { console.log(`  ${c}: es grande, la parto en trozos`); }
+  const bb = await pedir(`[out:json][timeout:60];rel["ISO3166-2"="${c}"];out bb;`, c + ' (límites)', 6);
+  const b = bb.find(x => x.bounds)?.bounds;
+  if (!b) throw new Error(`Sin límites para ${c}`);
+  const todos = [];
+  async function trozo(s, w, n, e, nivel) {
+    const caja = `(${s.toFixed(4)},${w.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)})`;
+    try {
+      todos.push(...await pedir(consulta(c, caja), `${c} trozo ${caja}`, nivel < 2 ? 3 : 6, true));
+    } catch (err) {
+      if (nivel >= 2) throw err;
+      const ml = (s + n) / 2, mo = (w + e) / 2;
+      for (const [a, bq, cq, d] of [[s, w, ml, mo], [s, mo, ml, e], [ml, w, n, mo], [ml, mo, n, e]]) await trozo(a, bq, cq, d, nivel + 1);
+    }
+  }
+  const ml = (b.minlat + b.maxlat) / 2, mo = (b.minlon + b.maxlon) / 2;
+  for (const [a, bq, cq, d] of [[b.minlat, b.minlon, ml, mo], [b.minlat, mo, ml, b.maxlon], [ml, b.minlon, b.maxlat, mo], [ml, mo, b.maxlat, b.maxlon]])
+    await trozo(a, bq, cq, d, 1);
+  if (!todos.length) throw new Error(`${c} sin datos`);
+  console.log(`  ${c}: ${todos.length} elementos en trozos`);
+  return todos;
 }
 
 function clasificar(g) {
@@ -67,6 +94,11 @@ function registro(e) {
   if (Object.keys(l).length) r.l = l;
   if (g.fee === 'no') r.f = 0; else if (g.fee === 'yes') r.f = 1;
   if (g.min_age) r.m = String(g.min_age).slice(0, 4);
+  if (g.opening_hours) r.h = String(g.opening_hours).slice(0, 120);
+  const tel = g.phone || g['contact:phone'];
+  if (tel) r.t = String(tel).slice(0, 40);
+  const dir = [g['addr:street'], g['addr:housenumber']].filter(Boolean).join(' ');
+  if (dir) r.s = dir.slice(0, 80);
   const w = g.website || g['contact:website'];
   if (w && /^https?:\/\//i.test(w)) r.w = w;
   return r;
@@ -100,7 +132,7 @@ function nombrarParques(items) {
 async function main() {
   const vistos = new Set(), items = [], porComunidad = {};
   for (const c of COMUNIDADES) {
-    const els = await pedir(consulta(c), c);
+    const els = await pedirProvincia(c);
     let n = 0;
     for (const e of els) {
       const id = e.type + e.id;
