@@ -2,7 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KidsRadar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffd23f">
 <title>KidsRadar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
@@ -25,7 +33,7 @@ h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--in);outline-offset:2px}
-header{background:var(--sun);color:var(--sunink);padding:18px max(4vw,16px) 16px}
+header{background:var(--sun);color:var(--sunink);padding:max(18px,calc(env(safe-area-inset-top) + 8px)) max(4vw,16px,env(safe-area-inset-right)) 16px max(4vw,16px,env(safe-area-inset-left))}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1180px;margin:auto}
 .brand{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
 .brand h1{font-size:32px;font-weight:800}
@@ -39,7 +47,7 @@ form.search{display:flex;flex:1 1 220px;gap:6px}
 form.search input{flex:1;min-height:44px;border-radius:999px;border:2px solid currentColor;background:light-dark(#fff8d6,#1d1a3c);padding:0 16px;font-size:16px}
 .where{max-width:1180px;margin:14px auto 0;font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .where small{font-weight:600;opacity:.8}
-main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;gap:22px}
+main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) max(40px,env(safe-area-inset-bottom));display:grid;gap:22px}
 @media(min-width:880px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}.mapcol{position:sticky;top:12px}}
 .fig{position:relative;aspect-ratio:1/1;max-height:560px;width:100%;border-radius:28px;background:light-dark(#eef6ff,#191838);overflow:hidden;border:2px solid var(--line)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
