@@ -453,16 +453,35 @@ function cachePut(o){try{localStorage.setItem(CK,JSON.stringify(o))}catch(e){}}
 let busyN=0;
 function busy(on){busyN=Math.max(0,busyN+(on?1:-1));$('#busy').hidden=!busyN}
 function applyLive(lat,lon,where,label,R,items){st.pos={lat,lon};st.where=where;st.liveLabel=label;st.items=items;st.mode='live';st.live={lat,lon,where,label,R};st.sel=null;st.city=null;render()}
+/* Datos propios de KidsRadar (toda España, actualizados cada semana en GitHub): llegan casi al instante */
+const DATA_BASE='https://sorayaperezsanz-boop.github.io/kidsradar/data/';
+let dataIdx=null;
+async function getIndex(){if(dataIdx)return dataIdx;const j=await getJSON(DATA_BASE+'index.json',6000);dataIdx={set:new Set(j.tiles),size:j.size||0.2};return dataIdx}
+async function fromTiles(lat,lon,R){
+ const idx=await getIndex(),S=idx.size,dLat=R/110540,dLon=R/(111320*Math.cos(lat*Math.PI/180)),keys=[];
+ for(let a=Math.floor((lat-dLat)/S);a<=Math.floor((lat+dLat)/S);a++)for(let o=Math.floor((lon-dLon)/S);o<=Math.floor((lon+dLon)/S);o++){const k=a+'_'+o;if(idx.set.has(k))keys.push(k)}
+ if(!keys.length)throw new Error('fuera de la zona con datos');
+ const parts=await Promise.all(keys.map(k=>getJSON(DATA_BASE+'tiles/'+k+'.json',8000)));
+ return parts.flat().filter(r=>r&&typeof r.a==='number'&&typeof r.o==='number').map(r=>({n:(r.l&&r.l[st.lang])||r.n||'',c:r.c,in:!!r.i,lat:r.a,lon:r.o,free:r.f===0?true:r.f===1?false:null,minAge:r.m||'',prog:r.w||'',d:'',park:r.p||''}));
+}
 let reqN=0;
 async function loadLive(lat,lon,where,label=''){
- const tok=++reqN,R=Math.min(st.r,5000),a=`(around:${R},${lat},${lon})`;
- const q=`[out:json][timeout:25];(nwr["leisure"="playground"]${a};nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"]${a};nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"]${a};nwr["amenity"="library"]${a};nwr["leisure"="park"]["name"]${a};);out center 400;`;
- const [j,w]=await Promise.all([overpass(q),getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code`,6000).catch(()=>null)]);
+ const tok=++reqN;
+ const wP=getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code`,6000).catch(()=>null);
+ let items=null,R=10000;
+ try{items=await fromTiles(lat,lon,R)}catch(e){items=null}
+ if(!items){
+  /* Fuera de España o sin datos propios: se pregunta directamente a OpenStreetMap */
+  R=Math.min(st.r,5000);const a=`(around:${R},${lat},${lon})`;
+  const q=`[out:json][timeout:25];(nwr["leisure"="playground"]${a};nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"]${a};nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"]${a};nwr["amenity"="library"]${a};nwr["leisure"="park"]["name"]${a};);out center 400;`;
+  const j=await overpass(q);
+  items=j.elements.map(e=>{const g=e.tags||{},p=e.center||e,k=classify(g);
+   return{n:g['name:'+st.lang]||g.name||'',c:k.c,in:k.in,lat:p.lat,lon:p.lon,free:g.fee==='no'?true:g.fee==='yes'?false:null,minAge:g.min_age||'',dk:k.dk,prog:g.website||g['contact:website']||'',d:g.description||''}}).filter(i=>i.lat);
+  const parks=items.filter(i=>i.c==='naturaleza'&&i.n);
+  for(const i of items)if(!i.n&&(i.c==='parque'||i.c==='cubierto')){let best=null,bd=200;for(const p of parks){const dd=dist(i.lat,i.lon,p.lat,p.lon);if(dd<bd){bd=dd;best=p}}if(best)i.park=best.n}
+ }
+ const w=await wP;
  if(tok!==reqN)return;
- const items=j.elements.map(e=>{const g=e.tags||{},p=e.center||e,k=classify(g);
-  return{n:g['name:'+st.lang]||g.name||'',c:k.c,in:k.in,lat:p.lat,lon:p.lon,free:g.fee==='no'?true:g.fee==='yes'?false:null,minAge:g.min_age||'',dk:k.dk,prog:g.website||g['contact:website']||'',d:g.description||''}}).filter(i=>i.lat);
- const parks=items.filter(i=>i.c==='naturaleza'&&i.n);
- for(const i of items)if(!i.n&&(i.c==='parque'||i.c==='cubierto')){let best=null,bd=200;for(const p of parks){const dd=dist(i.lat,i.lon,p.lat,p.lon);if(dd<bd){bd=dd;best=p}}if(best)i.park=best.n}
  const c=(w&&w.current)||{};if(c.precipitation>0||(c.weather_code>=51&&c.weather_code<=82)){st.rain=true;st.rainNow=true}
  cachePut({lat,lon,R,where,label,items,t:Date.now()});
  applyLive(lat,lon,where,label,R,items);
