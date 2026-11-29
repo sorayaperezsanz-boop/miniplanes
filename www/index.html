@@ -84,6 +84,10 @@ main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;g
 .more a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;text-decoration:none}
 .empty{background:var(--card);border-radius:20px;padding:22px;text-align:center;color:var(--soft)}
 .note{font-size:13px;color:var(--soft);margin-top:14px}
+.busy{max-width:1180px;margin:10px auto 0;display:flex;align-items:center;gap:10px;font-weight:800}
+.busy[hidden]{display:none}
+.spin{width:18px;height:18px;flex:none;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:16px;font-weight:700;max-width:min(92vw,520px);box-shadow:0 8px 24px #0005;opacity:0;pointer-events:none;transition:opacity .25s}
 .toast.on{opacity:1}
 .me{animation:pulse 2s infinite ease-out;transform-origin:center;transform-box:fill-box}
@@ -107,7 +111,7 @@ main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;g
 <header>
  <div class="top">
   <div class="brand">
-   <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#ff5a3c"/><circle cx="20" cy="20" r="12" fill="none" stroke="#fff" stroke-width="2.5" opacity=".55"/><circle cx="20" cy="20" r="6" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M20 20 31 11" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="25" r="3.2" fill="#2f7de1" stroke="#fff" stroke-width="1.5"/></svg>
+   <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="2" y="2" width="116" height="116" rx="28" fill="#ffd23f" stroke="#1d1b3a" stroke-width="4"/><circle cx="60" cy="60" r="40" fill="none" stroke="#1d1b3a" stroke-width="6" opacity=".35"/><circle cx="60" cy="60" r="25" fill="none" stroke="#1d1b3a" stroke-width="6"/><circle cx="60" cy="60" r="9" fill="#1d1b3a"/><path d="M60 60 L91 32" stroke="#1d1b3a" stroke-width="7" stroke-linecap="round"/><circle cx="84" cy="80" r="10" fill="#ff5a3c" stroke="#fff" stroke-width="3"/></svg>
    <h1>KidsRadar</h1>
   </div>
   <select class="pill" id="lang" aria-label="Idioma / Language">
@@ -119,6 +123,7 @@ main{max-width:1180px;margin:auto;padding:18px max(4vw,16px) 40px;display:grid;g
   <form class="search" id="search"><input id="q" type="search" autocomplete="off"><button class="pill" type="submit" data-t="go"></button></form>
  </div>
  <div class="where" id="where"></div>
+ <div class="busy" id="busy" role="status" hidden><span class="spin" aria-hidden="true"></span><span data-t="loading"></span></div>
 </header>
 
 <main>
@@ -425,41 +430,65 @@ function classify(g){
  if(g.tourism==='zoo'||g.tourism==='theme_park'||g.leisure==='water_park')return{c:'atraccion',in:false};
  return{c:'naturaleza',in:false};
 }
-/* Varios servidores públicos de OpenStreetMap: si uno falla o va lento, se prueba el siguiente */
+/* Servidores públicos de OpenStreetMap: se pregunta a los tres a la vez y gana el primero que responde */
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q){
+ const ctrls=OVERPASS.map(()=>new AbortController()),timer=setTimeout(()=>ctrls.forEach(c=>c.abort()),25000);
+ try{return await Promise.any(OVERPASS.map((m,i)=>fetch(m,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctrls[i].signal})
+  .then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!Array.isArray(j.elements))throw 0;ctrls.forEach((c,k)=>{if(k!==i)c.abort()});return j})))}
+ catch(e){throw new Error('overpass')}finally{clearTimeout(timer)}
+}
+/* Última zona guardada en el móvil (24 h): se enseña al instante y se actualiza por detrás */
+const CK='kidsradar-cache';
+function cacheGet(lat,lon,R){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&Date.now()-c.t<864e5&&c.R>=R&&dist(lat,lon,c.lat,c.lon)<600)return c}catch(e){}return null}
+function cachePut(o){try{localStorage.setItem(CK,JSON.stringify(o))}catch(e){}}
+let busyN=0;
+function busy(on){busyN=Math.max(0,busyN+(on?1:-1));$('#busy').hidden=!busyN}
+function applyLive(lat,lon,where,label,R,items){st.pos={lat,lon};st.where=where;st.liveLabel=label;st.items=items;st.mode='live';st.live={lat,lon,where,label,R};st.sel=null;st.city=null;render()}
+let reqN=0;
 async function loadLive(lat,lon,where,label=''){
- const R=Math.min(st.r,5000),a=`(around:${R},${lat},${lon})`;
+ const tok=++reqN,R=Math.min(st.r,5000),a=`(around:${R},${lat},${lon})`;
  const q=`[out:json][timeout:25];(nwr["leisure"="playground"]${a};nwr["tourism"~"^(museum|zoo|aquarium|theme_park)$"]${a};nwr["leisure"~"^(water_park|indoor_play|trampoline_park)$"]${a};nwr["amenity"="library"]${a};nwr["leisure"="park"]["name"]${a};);out center 400;`;
- let j=null;
- for(const m of OVERPASS){try{const ac=new AbortController(),h=setTimeout(()=>ac.abort(),18000);
-  const r=await fetch(m,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(h);
-  if(r.ok){j=await r.json();break}}catch(e){}}
- if(!j)throw new Error('overpass');
+ const [j,w]=await Promise.all([overpass(q),getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code`,6000).catch(()=>null)]);
+ if(tok!==reqN)return;
  const items=j.elements.map(e=>{const g=e.tags||{},p=e.center||e,k=classify(g);
   return{n:g['name:'+st.lang]||g.name||'',c:k.c,in:k.in,lat:p.lat,lon:p.lon,free:g.fee==='no'?true:g.fee==='yes'?false:null,minAge:g.min_age||'',dk:k.dk,prog:g.website||g['contact:website']||'',d:g.description||''}}).filter(i=>i.lat);
  const parks=items.filter(i=>i.c==='naturaleza'&&i.n);
  for(const i of items)if(!i.n&&(i.c==='parque'||i.c==='cubierto')){let best=null,bd=200;for(const p of parks){const dd=dist(i.lat,i.lon,p.lat,p.lon);if(dd<bd){bd=dd;best=p}}if(best)i.park=best.n}
- st.pos={lat,lon};st.where=where;st.liveLabel=label;st.items=items;st.mode='live';st.live={lat,lon,where,label,R};st.sel=null;st.city=null;
- try{const w=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code`,6000);const c=w.current||{};if(c.precipitation>0||(c.weather_code>=51&&c.weather_code<=82)){st.rain=true;st.rainNow=true}}catch(e){}
- render();
+ const c=(w&&w.current)||{};if(c.precipitation>0||(c.weather_code>=51&&c.weather_code<=82)){st.rain=true;st.rainNow=true}
+ cachePut({lat,lon,R,where,label,items,t:Date.now()});
+ applyLive(lat,lon,where,label,R,items);
 }
 const nearestCity=(lat,lon)=>Object.keys(CITIES).sort((x,y)=>dist(lat,lon,CITIES[x].lat,CITIES[x].lon)-dist(lat,lon,CITIES[y].lat,CITIES[y].lon))[0];
 
-$('#gps').addEventListener('click',()=>{
+/* Ubicación en dos pasos: primero aproximada (rápida) y luego precisa; solo se recarga si cambia más de 300 m */
+function locate(){
  if(!navigator.geolocation){toast(t().noGeo);return}
- toast(t().locating);
- navigator.geolocation.getCurrentPosition(async p=>{
+ busy(true);toast(t().locating);
+ let last=null,fails=0,pending=2,shown=false;
+ const end=()=>{if(--pending===0)busy(false)};
+ const onPos=async p=>{
   const{latitude:lat,longitude:lon}=p.coords;
-  try{await loadLive(lat,lon,'gps');toast(t().ready)}
-  catch(e){const c=nearestCity(lat,lon);if(dist(lat,lon,CITIES[c].lat,CITIES[c].lon)<30000){setCity(c);st.pos={lat,lon};st.where='gps';render();toast(t().offline)}else toast(t().busy)}
- },()=>toast(t().blocked),{enableHighAccuracy:true,timeout:10000});
-});
+  if(last&&dist(lat,lon,last.lat,last.lon)<300){end();return}
+  last={lat,lon};
+  const c=cacheGet(lat,lon,Math.min(st.r,5000));
+  if(c){applyLive(lat,lon,'gps','',c.R,c.items);shown=true}
+  try{await loadLive(lat,lon,'gps');if(!shown){toast(t().ready);shown=true}}
+  catch(e){if(!shown){const k=nearestCity(lat,lon);if(dist(lat,lon,CITIES[k].lat,CITIES[k].lon)<30000){setCity(k);st.pos={lat,lon};st.where='gps';render();toast(t().offline)}else toast(t().busy)}}
+  end();
+ };
+ const onErr=()=>{if(++fails===2)toast(t().blocked);end()};
+ navigator.geolocation.getCurrentPosition(onPos,onErr,{enableHighAccuracy:false,maximumAge:600000,timeout:6000});
+ navigator.geolocation.getCurrentPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+}
+$('#gps').addEventListener('click',locate);
 $('#search').addEventListener('submit',async e=>{
  e.preventDefault();const q=$('#q').value.trim();if(!q)return;
  const n=q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
  const local=/donosti|san seba|saint-seba/.test(n)?'donostia':/burgos/.test(n)?'burgos':null;
- let geo=null;try{const r=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=${st.lang}&q=`+encodeURIComponent(q),8000);geo=r[0]||null}catch(err){}
- if(geo){toast(t().loading);try{await loadLive(+geo.lat,+geo.lon,'live',geo.display_name.split(',')[0]);toast(t().ready);return}catch(err){if(!local){toast(t().busy);return}}}
+ busy(true);let geo=null;try{const r=await getJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=${st.lang}&q=`+encodeURIComponent(q),8000);geo=r[0]||null}catch(err){}
+ if(geo){toast(t().loading);try{await loadLive(+geo.lat,+geo.lon,'live',geo.display_name.split(',')[0]);toast(t().ready);busy(false);return}catch(err){if(!local){toast(t().busy);busy(false);return}}}
+ busy(false);
  if(local){setCity(local);return}
  toast(t().notFound(q));
 });
@@ -468,7 +497,7 @@ document.addEventListener('click',e=>{
  const tb=e.target.closest('[data-tab]');if(tb){st.tab=tb.dataset.tab;st.sel=null;render();return}
  const dy=e.target.closest('[data-day]');if(dy){st.day=dy.dataset.day;st.sel=null;render();return}
  const cat=e.target.closest('[data-cat]');if(cat){st.cat=cat.dataset.cat;st.sel=null;save();render();return}
- const r=e.target.closest('[data-r]');if(r){st.r=+r.dataset.r;save();render();if(st.mode==='live'&&st.live&&st.r>st.live.R&&st.live.R<5000){const l=st.live;toast(t().loading);loadLive(l.lat,l.lon,l.where,l.label).then(()=>toast(t().ready)).catch(()=>toast(t().busy))}return}
+ const r=e.target.closest('[data-r]');if(r){st.r=+r.dataset.r;save();render();if(st.mode==='live'&&st.live&&st.r>st.live.R&&st.live.R<5000){const l=st.live;busy(true);loadLive(l.lat,l.lon,l.where,l.label).then(()=>toast(t().ready)).catch(()=>toast(t().busy)).finally(()=>busy(false))}return}
  const s=e.target.closest('[data-sel]');
  if(s){const id=+s.dataset.sel;st.sel=st.sel===id?null:id;render();if(s.tagName.toLowerCase()==='g'){const b=document.querySelector(`.item [data-sel="${id}"]`);b&&b.scrollIntoView({behavior:'smooth',block:'nearest'})}return}
  if(e.target.closest('[data-bg]')&&proj){const b=svg.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
@@ -477,6 +506,8 @@ document.addEventListener('click',e=>{
 $('#rain').addEventListener('click',()=>{st.rain=!st.rain;if(!st.rain)st.rainNow=false;render()});
 
 setCity('donostia');
+/* Dentro de la app del móvil, busca la ubicación nada más abrir */
+if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())locate();
 }
 </script>
 </body>
