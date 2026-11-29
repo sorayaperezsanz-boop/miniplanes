@@ -28,6 +28,9 @@ jobs:
       - name: Crear el proyecto Android
         run: npx cap add android
 
+      - name: Icono y pantalla de inicio
+        run: npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#ffd23f' --iconBackgroundColorDark '#ffd23f' --splashBackgroundColor '#ffd23f' --splashBackgroundColorDark '#2a2550'
+
       - name: Permiso de ubicación (GPS)
         run: |
           sed -i '/<application/i \    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' android/app/src/main/AndroidManifest.xml
