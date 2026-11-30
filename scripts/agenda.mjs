@@ -19,17 +19,21 @@ const LIMITE = iso(new Date(Date.parse(HOY) + DIAS * 864e5));
 const FUERA = new Set(['feria', 'fiesta', 'festival']);
 
 async function pedir(url, tipo = 'json') {
+  let ultimo = '';
   for (let i = 0; i < 4; i++) {
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': 'Miniplanes/1.0 (agenda diaria; miniplanesapp@gmail.com)', Accept: 'application/json,text/plain,*/*' }, signal: AbortSignal.timeout(120000) });
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Miniplanes/1.0; +https://sorayaperezsanz-boop.github.io/miniplanes/)', Accept: 'application/json,text/plain,*/*' }, signal: AbortSignal.timeout(300000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return tipo === 'json' ? await r.json() : await r.text();
+      const txt = await r.text();
+      if (tipo !== 'json') return txt;
+      try { return JSON.parse(txt.replace(/^\uFEFF/, '')); } catch (e) { throw new Error('respuesta no es JSON: ' + txt.slice(0, 120).replace(/\s+/g, ' ')); }
     } catch (e) {
+      ultimo = e.message;
       console.log(`  intento ${i + 1} falló (${url.slice(0, 80)}): ${e.message}`);
       await espera(5000 * (i + 1));
     }
   }
-  throw new Error('No se pudo descargar ' + url);
+  throw new Error('No se pudo descargar ' + url.slice(0, 90) + ' · ' + ultimo);
 }
 
 const ENT = { aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó',
@@ -260,12 +264,12 @@ export async function main() {
   const todos = [], resumen = [];
   for (const f of FUENTES) {
     console.log(`▶ ${f.nombre}`);
-    let ev = [], ok = true;
+    let ev = [], ok = true, error = '';
     try { ev = (await f.fn()).filter(Boolean); if (!ev.length) throw new Error('0 eventos'); }
-    catch (e) { ok = false; console.log(`  ⚠ ${f.nombre} falló: ${e.message}. Se mantienen los eventos de ayer.`); ev = viejos.filter(x => String(x.id).startsWith(f.id)); }
+    catch (e) { ok = false; error = String(e.message || e).slice(0, 200); console.log(`  ⚠ ${f.nombre} falló: ${e.message}. Se mantienen los eventos de ayer.`); ev = viejos.filter(x => String(x.id).startsWith(f.id)); }
     console.log(`  → ${ev.length} eventos útiles (${ev.filter(e => e.n).length} para peques)${ok ? '' : ' [de ayer]'}`);
     todos.push(...ev);
-    resumen.push({ id: f.id, nombre: f.nombre, eventos: ev.length, ok });
+    resumen.push({ id: f.id, nombre: f.nombre, eventos: ev.length, ok, ...(error ? { error } : {}) });
   }
   // Quitar duplicados (misma obra, mismo día, mismo sitio: p. ej. Barcelona y la Generalitat)
   const vistos = new Map(), lista = [];
