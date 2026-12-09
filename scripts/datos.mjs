@@ -130,9 +130,11 @@ function nombrarParques(items) {
 }
 
 async function main() {
-  const vistos = new Set(), items = [], porComunidad = {};
+  const vistos = new Set(), items = [], porComunidad = {}, fallidas = [];
   for (const c of COMUNIDADES) {
-    const els = await pedirProvincia(c);
+    let els;
+    try { els = await pedirProvincia(c); }
+    catch (e) { console.log(`⚠ ${c} falló (${e.message}); se mantienen sus datos de la semana pasada`); fallidas.push(c); continue; }
     let n = 0;
     for (const e of els) {
       const id = e.type + e.id;
@@ -143,6 +145,27 @@ async function main() {
     }
     porComunidad[c] = n;
     await espera(5000);
+  }
+
+  // Si alguna provincia falló (servidores saturados), se conservan los datos anteriores de esa zona
+  if (fallidas.length) {
+    if (fallidas.length > 15) throw new Error(`Fallaron demasiadas provincias (${fallidas.join(', ')}); no se actualiza nada`);
+    const G = 0.001, rej = new Map();
+    for (const x of items) { const k = Math.floor(x.a / G) + '_' + Math.floor(x.o / G); if (!rej.has(k)) rej.set(k, []); rej.get(k).push(x); }
+    let viejos = 0;
+    const dirViejo = path.join(OUT, 'tiles');
+    for (const f of fs.existsSync(dirViejo) ? fs.readdirSync(dirViejo) : []) {
+      for (const r of JSON.parse(fs.readFileSync(path.join(dirViejo, f), 'utf8'))) {
+        if (typeof r.a !== 'number' || typeof r.o !== 'number') continue;
+        const ga = Math.floor(r.a / G), go = Math.floor(r.o / G);
+        let dup = false;
+        for (let x = -1; x <= 1 && !dup; x++) for (let y = -1; y <= 1 && !dup; y++)
+          for (const q of rej.get((ga + x) + '_' + (go + y)) || []) if (q.c === r.c && dist(q.a, q.o, r.a, r.o) < 80) { dup = true; break; }
+        if (!dup) { items.push(r); viejos++; }
+      }
+    }
+    console.log(`Provincias con datos de la semana pasada: ${fallidas.join(', ')} (${viejos} sitios conservados)`);
+    for (const c of fallidas) porComunidad[c] = 'anterior';
   }
 
   // Añadidos a mano (por ejemplo, parques cubiertos que OpenStreetMap no marca)
