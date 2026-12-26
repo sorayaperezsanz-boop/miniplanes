@@ -131,7 +131,14 @@ function nombrarParques(items) {
 
 async function main() {
   const vistos = new Set(), items = [], porComunidad = {}, fallidas = [];
-  for (const c of COMUNIDADES) {
+  // Primero las provincias que la última vez se quedaron con datos antiguos
+  let previo = {};
+  try { previo = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')).porComunidad || {}; } catch {}
+  const pendiente = c => typeof previo[c] === 'number' ? 1 : 0;
+  const orden = [...COMUNIDADES].sort((x, y) => pendiente(x) - pendiente(y));
+  const inicio = Date.now(), LIMITE = (+process.env.LIMITE_MIN || 240) * 60000; // a las 4 horas se guarda lo que haya
+  for (const c of orden) {
+    if (Date.now() - inicio > LIMITE) { console.log(`⚠ ${c}: sin tiempo; se mantienen sus datos anteriores`); fallidas.push(c); continue; }
     let els;
     try { els = await pedirProvincia(c); }
     catch (e) { console.log(`⚠ ${c} falló (${e.message}); se mantienen sus datos de la semana pasada`); fallidas.push(c); continue; }
@@ -149,7 +156,7 @@ async function main() {
 
   // Si alguna provincia falló (servidores saturados), se conservan los datos anteriores de esa zona
   if (fallidas.length) {
-    if (fallidas.length > 15) throw new Error(`Fallaron demasiadas provincias (${fallidas.join(', ')}); no se actualiza nada`);
+    if (fallidas.length === COMUNIDADES.length) throw new Error('No respondió ningún servidor; no se actualiza nada');
     const G = 0.001, rej = new Map();
     for (const x of items) { const k = Math.floor(x.a / G) + '_' + Math.floor(x.o / G); if (!rej.has(k)) rej.set(k, []); rej.get(k).push(x); }
     let viejos = 0;
